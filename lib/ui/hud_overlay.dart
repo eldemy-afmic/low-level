@@ -47,6 +47,10 @@ class HudOverlay extends StatelessWidget {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         alignment: WrapAlignment.center,
                         children: [
+                          _InfoChip(
+                            label: hud.playerName,
+                            color: const Color(0xFF90CAF9),
+                          ),
                           Text(
                             hud.clockLabel,
                             style: const TextStyle(
@@ -63,6 +67,13 @@ class HudOverlay extends StatelessWidget {
                             label: 'سناكس: ${hud.snacks}',
                             color: const Color(0xFFA5D6A7),
                           ),
+                          if (hud.groceryDutyLabel != null)
+                            _InfoChip(
+                              label: hud.groceryDutyLabel!,
+                              color: hud.groceryAlarmActive
+                                  ? const Color(0xFFFF5252)
+                                  : const Color(0xFFFFB74D),
+                            ),
                           if (hud.activeMealLabel != null || hud.hasPlatedMeal)
                             _InfoChip(
                               label: hud.hasPlatedMeal
@@ -112,6 +123,30 @@ class HudOverlay extends StatelessWidget {
                               ),
                             ),
                           ),
+                          if (game.onReturnToCharacterSelect != null)
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 36),
+                              child: TextButton(
+                                onPressed: game.onReturnToCharacterSelect,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: const Color(0xFFD0D7DE),
+                                  backgroundColor: const Color(0xFF2C3440),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'الشخصيات',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ],
                       ),
                       const SizedBox(height: 6),

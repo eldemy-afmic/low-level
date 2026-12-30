@@ -7,11 +7,11 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 ### Characters and starting state
 - Three original, data-driven characters:
 
-| Character | Personality | Work | Charm | Stealth |
-| --- | --- | --- | --- | --- |
-| Omar | Hard worker | 8 | 3 | 4 |
-| Sara | Charming | 5 | 9 | 4 |
-| Ali | Sneaky | 4 | 5 | 9 |
+| Character | Gender | Personality | Work | Charm | Stealth |
+| --- | --- | --- | --- | --- | --- |
+| **أبو علي** *(internal id: `omar`)* | Male | Hard worker (`مجتهد`) | 8 | 3 | 4 |
+| **بكرية** *(internal id: `sara`)* | Female | Charming (`دمها خفيف`) | 5 | 9 | 4 |
+| **سيف** *(internal id: `ali`)* | Male | Sneaky (`شقي ومكار`) | 4 | 5 | 9 |
 
 - Player picks **one** character; the computer controls the other **two**.
 - Adding a new character requires only adding data in `lib/data/` — no branching game logic.
@@ -45,15 +45,25 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 | Sleep | Bed *(data-driven `sleepable` hotspot; desks/offices later)* | Nothing *(allowed at any hour)* | 6 h | Energy +60 *(net +36 after 6×4 = -24 drain)* |
 | Work | Office | Energy ≥ 30 | 4 h | Money +`80 + 5 × work`, energy **-14** *(total **-30** with 4×4 = -16 drain)* |
 | Buy snack / drink | Shop | Money ≥ price (base 20) | 10 min | Money -price, personal item +1 |
-| Chat | Same room as target character | Off cooldown (1 game hour per pair) | 15 min | Mood +10, **mutual** relationship gain |
+| Chat | Same room as target character | Off cooldown (1 game hour per pair) | 15 min | Mood +10, **mutual** relationship gain = **actor's `charm`** (halved if actor `mood == 0`) |
 | Steal | Another character's bedroom | Victim has money ≥ 50 | 5 min (0 if caught) | Transfer 50 from victim to thief (unless caught) |
+
+### Grocery duty & missed meals (confirmed)
+- Each game day assigns one character as the grocery runner for all 3 meals (`09:00 AM`, `02:30 PM`, `07:00 PM`). **No one else can replace the assigned character.**
+- **30 minutes prior** (`08:30 AM`, `02:00 PM`, `06:30 PM`): show a reminder banner (e.g., `دورك تجيب حاجات الفطار من باب الشقة`) for **every** meal.
+- **15-minute grace window:** If the assigned character has not gone out through the Front Door within 15 game minutes:
+  - Reduce **reputation** (`-5`, initial tunable default) and **mood** (`-5`).
+  - Trigger a **red alarm banner**.
+  - **Automatically walk** the character to `باب الشقة` to fetch the groceries.
+- If they still fail to exit before mealtime: **no food for everyone for that meal** (nobody eats, no plated leftovers created). *(Additional consequences will be added later.)*
 
 ### Stealing consequences
 - **Immediate catch:** If the **victim** *or* a **third character witness** is in the room and awake:
   - Action **interrupts immediately** (no 5-minute wait).
   - Angry reaction shown.
   - Stolen money (50) is returned (never kept).
-  - Relationship **-30**, reputation **-20**.
+  - Victim catch: relationship **-30**, reputation **-20**.
+  - **Third-party witness catch:** relationship **-30 with the witness immediately**, and **-30 with the victim** once the witness tells them; reputation **-20**.
 - **Unwitnessed theft:** Thief takes 50 from victim. A delayed trace check is scheduled **2 game days later** with probability `(10 - stealth) × 10%`:
   - Omar (stealth 4): 60% trace chance
   - Sara (stealth 4): 60% trace chance
@@ -85,8 +95,6 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 
 | Before phase | Question | Proposed default |
 | --- | --- | --- |
-| Phase 4 | Chat gain: does each character gain the **actor's** `charm`, or each other's `charm`? | Both gain the **actor's** `charm` (halved if actor `mood == 0`). |
-| Phase 4 | When a **third character witness** catches a theft, which relationships drop? | `-30` with the witness immediately, and `-30` with the victim once witness tells them. |
 | Phase 5 | Exact reputation-0 extra caught/trace risk % | `+20%` trace chance (capped at 100%). |
 
 Update this file immediately whenever the owner confirms or adjusts any rule above.

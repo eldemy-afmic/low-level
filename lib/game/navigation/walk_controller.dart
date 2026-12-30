@@ -28,6 +28,12 @@ class WalkController {
     followPath([target]);
   }
 
+  /// Moves instantly to [point] and clears any pending route segments.
+  void teleportTo(WorldPoint point) {
+    _waypoints.clear();
+    _position = point;
+  }
+
   /// Replaces the active path with [points] and starts moving along segment 0.
   void followPath(List<WorldPoint> points) {
     _waypoints.clear();

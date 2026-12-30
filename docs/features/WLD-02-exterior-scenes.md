@@ -1,6 +1,6 @@
 # WLD-02 Exterior scenes
 
-**Status** — Planned (Phase 5) · [feature matrix](../product/FEATURE_MATRIX.md)
+**Status** — Deferred (skipped for now per owner request) · [feature matrix](../product/FEATURE_MATRIX.md)
 
 ## Outcome and scope
 

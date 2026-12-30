@@ -4,9 +4,9 @@ This is the product backlog. **Planned** means agreed project direction for one 
 
 | ID | Scope | Phase | Status | Planned capabilities |
 | --- | --- | --- | --- | --- |
-| CHR-01 | [Characters & selection](../features/CHR-01-characters-and-selection.md) | 4 | Planned | Data-driven Omar, Sara and Ali with traits (Work, Charm, Stealth), stats, relationships and 3-card character select screen with portraits/slots. |
-| WLD-01 | [House & rooms](../features/WLD-01-house-and-rooms.md) | 1–2 | Planned | Two-floor cutaway shared house: ground floor (Kitchen, Living Room with shared dining table), upper floor (3 separate bedrooms for Omar, Sara, Ali), doors and stairs. |
-| WLD-02 | [Exterior scenes](../features/WLD-02-exterior-scenes.md) | 5 | Planned | Additional side-view scenes: Street, Shop and Office connected to the house, with scene transitions and invisible data-defined hotspots. |
+| CHR-01 | [Characters & selection](../features/CHR-01-characters-and-selection.md) | 4 | Implemented | Data-driven `أبو علي`, `بكرية`, `سيف` with gender, traits (Work, Charm, Stealth), stats, relationships and 3-card Arabic RTL character select screen. |
+| WLD-01 | [House & rooms](../features/WLD-01-house-and-rooms.md) | 1–2 | Completed | Two-floor cutaway shared house: ground floor (Kitchen, Living Room, vertical stairwell), upper hallway, 3 bedrooms (`أبو علي`, `بكرية`, `سيف`). |
+| WLD-02 | [Exterior scenes](../features/WLD-02-exterior-scenes.md) | Deferred | Deferred | Skipped for now per owner decision; keep gameplay inside the 2-floor cutaway house until revisited. |
 | NAV-01 | [Pathfinding & movement](../features/NAV-01-pathfinding-and-movement.md) | 1–2 | Planned | Waypoint graph, shortest-path routing across rooms/doors/stairs, horizontal floor walking, click/tap hotspot auto-walk and highlight action to confirm. |
 | CAM-01 | [Camera & zoom](../features/CAM-01-camera-and-zoom.md) | 1–2 | Planned | Fit entire house in landscape viewport, mouse-wheel zoom on desktop (Linux/Windows) with clamped zoom bounds; pinch-to-zoom later on Android. |
 | SIM-01 | [Clock & time skips](../features/SIM-01-clock-and-time-skips.md) | 3 | Planned | Start Day 1, 06:00 AM; 12-hour AM/PM display; 1 real sec = 1 game min; action animation followed by step-by-step clock & NPC simulation. |

@@ -1,4 +1,4 @@
-/// Pure Dart action metadata, shared meal slots and action execution results.
+/// Pure Dart action metadata, shared meal slots and strict grocery-duty state.
 library;
 
 import 'world.dart';
@@ -33,24 +33,72 @@ class MealSlot {
   final int moodBonusTogether;
 }
 
-/// Runtime tracking for today's shared meals and plated leftovers.
+/// Runtime tracking for today's shared meals, strict grocery duty and leftovers.
 class SharedMealState {
   SharedMealState({
     this.currentDay = 1,
     this.assignedRunnerId = CharacterId.omar,
     this.activeMealId,
+    this.pendingGroceryMealId,
+    this.groceryDeadlineMinute,
+    this.groceryAlarmFired = false,
     this.groceriesReady = false,
+    this.lastMealCancelled = false,
     Set<CharacterId>? platedFor,
-  }) : platedFor = platedFor ?? <CharacterId>{};
+    Set<CharacterId>? eatenBy,
+  }) : platedFor = platedFor ?? <CharacterId>{},
+       eatenBy = eatenBy ?? <CharacterId>{};
 
   int currentDay;
   CharacterId assignedRunnerId;
   MealSlotId? activeMealId;
+
+  /// Set 30 min before mealtime; cleared once groceries are fetched or meal is missed.
+  MealSlotId? pendingGroceryMealId;
+
+  /// Minute when the 15-minute grace window expires (triggers alarm + penalty + auto-walk).
+  int? groceryDeadlineMinute;
+
+  bool groceryAlarmFired;
   bool groceriesReady;
+  bool lastMealCancelled;
   final Set<CharacterId> platedFor;
+  final Set<CharacterId> eatenBy;
 
   bool isMealAvailableFor(CharacterId characterId) {
-    return activeMealId != null || platedFor.contains(characterId);
+    return platedFor.contains(characterId) ||
+        (activeMealId != null && !eatenBy.contains(characterId));
+  }
+
+  void startMeal(MealSlotId mealId) {
+    activeMealId = mealId;
+    eatenBy.clear();
+    lastMealCancelled = false;
+  }
+
+  void beginGroceryDuty(MealSlotId mealId, int prepMinute, int graceMinutes) {
+    pendingGroceryMealId = mealId;
+    groceryDeadlineMinute = prepMinute + graceMinutes;
+    groceryAlarmFired = false;
+    groceriesReady = false;
+    lastMealCancelled = false;
+  }
+
+  void markGroceriesFetched() {
+    groceriesReady = true;
+    pendingGroceryMealId = null;
+    groceryDeadlineMinute = null;
+    groceryAlarmFired = false;
+  }
+
+  void cancelMissedMeal() {
+    activeMealId = null;
+    eatenBy.clear();
+    pendingGroceryMealId = null;
+    groceryDeadlineMinute = null;
+    groceryAlarmFired = false;
+    groceriesReady = false;
+    lastMealCancelled = true;
   }
 }
 
@@ -80,13 +128,18 @@ class ActionResult {
     this.elapsedMinutes = 0,
     this.triggeredFaint = false,
     this.faintedInPublic = false,
+    this.isAlarm = false,
+    this.targetBubbleText,
+    this.relationshipDelta = 0,
   });
 
   final bool success;
   final String message;
   final String? bubbleText;
+  final String? targetBubbleText;
   final int elapsedMinutes;
   final bool triggeredFaint;
   final bool faintedInPublic;
+  final bool isAlarm;
+  final int relationshipDelta;
 }
-

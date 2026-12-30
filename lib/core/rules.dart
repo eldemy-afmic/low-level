@@ -4,6 +4,7 @@ library;
 import 'action.dart';
 import 'character.dart';
 import 'clock.dart';
+import 'social.dart';
 import 'world.dart';
 
 /// Enforces all confirmed gameplay rules with zero Flutter/Flame imports.
@@ -35,6 +36,14 @@ class GameRules {
   static const int sharedMealDurationMinutes = 30;
   static const int sharedMealSatietyGain = 50;
   static const int sharedMealMoodTogetherBonus = 5;
+  static const int chatDurationMinutes = 15;
+  static const int chatMoodGain = 10;
+  static const int chatCooldownMinutes = 60;
+  static const int groceryGraceMinutes = 15;
+  static const int groceryLateRepPenalty = 5;
+  static const int groceryLateMoodPenalty = 5;
+  static const int stealCatchRelationshipPenalty = -30;
+  static const int stealCatchReputationPenalty = -20;
 
   /// Applies uniform hourly drain across [minutes] using exact integer carry
   /// (zero floating-point drift over long sessions or time skips).
@@ -249,19 +258,29 @@ class GameRules {
     bool eatingTogether = false,
   }) {
     final hadPlate = mealState.platedFor.contains(state.id);
-    final mealReady = mealState.activeMealId != null;
+    final mealReady =
+        mealState.activeMealId != null &&
+        !mealState.eatenBy.contains(state.id);
 
     if (!mealReady && !hadPlate) {
-      return const ActionResult(
+      final alreadyAte =
+          mealState.activeMealId != null &&
+          mealState.eatenBy.contains(state.id);
+      return ActionResult(
         success: false,
-        bubbleText: 'مفيش أكل لسه',
-        message: 'الوجبات المشتركة الساعة 09:00 ص · 02:30 م · 07:00 م',
+        bubbleText: alreadyAte ? 'شبعت خلاص!' : 'مفيش أكل لسه',
+        message: alreadyAte
+            ? 'أنت أكلت الوجبة دي خلاص — استنى الوجبة الجاية!'
+            : 'الوجبات المشتركة الساعة 09:00 ص · 02:30 م · 07:00 م',
       );
     }
 
     final label = mealState.activeMealId?.arabicLabel ?? 'وجبة متشالة';
     if (hadPlate) {
       mealState.platedFor.remove(state.id);
+    }
+    if (mealState.activeMealId != null) {
+      mealState.eatenBy.add(state.id);
     }
 
     state.satiety += sharedMealSatietyGain;
@@ -283,6 +302,145 @@ class GameRules {
       message: hadPlate
           ? 'كلت $label من الطبق المتشال! (الشبع +50)'
           : 'كلت $label! (الشبع +50)',
+    );
+  }
+
+  /// Executes Chat between [actor] and [target] in the same room.
+  ///
+  /// Both gain the **actor's `charm`** (halved when actor `mood == 0`),
+  /// actor gets `mood +10`, and the pair enters a 60-minute cooldown.
+  static ActionResult executeChat({
+    required CharacterState actor,
+    required CharacterDefinition actorDefinition,
+    required CharacterState target,
+    required CharacterDefinition targetDefinition,
+    required RelationshipBook relationships,
+    required GameClock clock,
+    required RoomDefinition currentRoom,
+  }) {
+    if (actor.id == target.id) {
+      return const ActionResult(
+        success: false,
+        message: 'مينفعش تدردش مع نفسك!',
+      );
+    }
+    if (actor.roomId != target.roomId) {
+      return ActionResult(
+        success: false,
+        message: '${targetDefinition.name} مش في نفس الأوضة دلوقتي',
+      );
+    }
+
+    final remaining = relationships.chatCooldownRemaining(
+      actor.id,
+      target.id,
+      clock.totalMinutes,
+    );
+    if (remaining > 0) {
+      return ActionResult(
+        success: false,
+        bubbleText: 'لسه مرغيّين!',
+        message: 'استنى $remaining دقيقة قبل ما تدردش مع ${targetDefinition.name} تاني',
+      );
+    }
+
+    // Compute gain before adding mood +10 so mood == 0 genuinely halves gain.
+    final relGain = calculateChatGain(
+      charmTrait: actorDefinition.charm,
+      actorMood: actor.mood,
+    );
+    actor.mood += chatMoodGain;
+    actor.clampAll();
+
+    final newScore = relationships.addMutual(actor.id, target.id, relGain);
+    relationships.markChatted(
+      actor.id,
+      target.id,
+      clock.totalMinutes,
+      chatCooldownMinutes,
+    );
+
+    clock.advanceMinutes(chatDurationMinutes);
+    final fainted = applyUniformDrain(actor, chatDurationMinutes);
+    if (fainted) {
+      return applyFaint(state: actor, clock: clock, currentRoom: currentRoom);
+    }
+
+    final actorFemale = actorDefinition.isFemale;
+    final targetFemale = targetDefinition.isFemale;
+    final String actorBubble;
+    final String targetBubble;
+
+    if (actorFemale && targetFemale) {
+      actorBubble = 'إزيك يا قمر؟';
+      targetBubble = 'منورة يا ${actorDefinition.name}!';
+    } else if (actorFemale && !targetFemale) {
+      actorBubble = 'إزيك يا ${targetDefinition.name}؟ منور!';
+      targetBubble = 'أهلاً بيكي يا ${actorDefinition.name}! منورة';
+    } else if (!actorFemale && targetFemale) {
+      actorBubble = 'إزيك يا ${targetDefinition.name}؟ منورة!';
+      targetBubble = 'أهلاً بيك يا ${actorDefinition.name}! منور';
+    } else {
+      actorBubble = 'أحلى قعدة يا صاحبي!';
+      targetBubble = 'منور يا ${actorDefinition.name}!';
+    }
+
+    return ActionResult(
+      success: true,
+      elapsedMinutes: chatDurationMinutes,
+      relationshipDelta: relGain,
+      bubbleText: actorBubble,
+      targetBubbleText: targetBubble,
+      message:
+          'دردشت مع ${targetDefinition.name}! (المزاج +10 · العلاقة +$relGain ← $newScore)',
+    );
+  }
+
+  /// Applies penalty when a character misses the 15-minute grocery departure grace window.
+  static ActionResult applyGroceryLatePenalty({
+    required CharacterState runner,
+    required CharacterDefinition runnerDefinition,
+    required MealSlotId mealId,
+  }) {
+    runner.reputation -= groceryLateRepPenalty;
+    runner.mood -= groceryLateMoodPenalty;
+    runner.clampAll();
+
+    final lateWord = runnerDefinition.isFemale ? 'اتأخرت' : 'اتأخر';
+    final goingWord = runnerDefinition.isFemale ? 'رايحة' : 'رايح';
+    final forcedWord = runnerDefinition.isFemale ? 'غصب عنها' : 'غصب عنه';
+    return ActionResult(
+      success: true,
+      isAlarm: true,
+      bubbleText: 'يا لهوي! اتأخرت!',
+      message:
+          'إنذار! ${runnerDefinition.name} $lateWord على حاجات ${mealId.arabicLabel} (سمعة -$groceryLateRepPenalty · مزاج -$groceryLateMoodPenalty) — $goingWord عالباب $forcedWord!',
+    );
+  }
+
+  /// Phase 6 prep helper: third-party witness catch drops `-30` with the witness
+  /// immediately, `-30` with the victim once informed, and `-20` thief reputation.
+  static ActionResult applyThirdPartyWitnessCatch({
+    required CharacterState thief,
+    required CharacterId witnessId,
+    required CharacterId victimId,
+    required RelationshipBook relationships,
+    bool victimInformed = true,
+  }) {
+    thief.reputation += stealCatchReputationPenalty;
+    thief.clampAll();
+    relationships.addMutual(thief.id, witnessId, stealCatchRelationshipPenalty);
+    if (victimInformed && victimId != witnessId) {
+      relationships.addMutual(thief.id, victimId, stealCatchRelationshipPenalty);
+    }
+
+    return ActionResult(
+      success: true,
+      isAlarm: true,
+      bubbleText: 'متمسكت!',
+      message: victimInformed
+          ? 'اتمسكت! سمعة -20 · العلاقة مع الشاهد -30 ومع الضحية -30'
+          : 'الشاهد شافك! سمعة -20 · العلاقة مع الشاهد -30',
     );
   }
 }

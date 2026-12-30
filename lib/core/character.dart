@@ -3,6 +3,12 @@ library;
 
 import 'world.dart';
 
+/// Grammatical gender used for natural Egyptian Arabic dialogue & reactions.
+enum CharacterGender {
+  male,
+  female,
+}
+
 /// Static data-driven definition for a playable/NPC housemate.
 class CharacterDefinition {
   const CharacterDefinition({
@@ -15,6 +21,7 @@ class CharacterDefinition {
     required this.bedroomRoomId,
     required this.saveSpotHotspotId,
     required this.bodyColorHex,
+    this.gender = CharacterGender.male,
   });
 
   final CharacterId id;
@@ -26,6 +33,9 @@ class CharacterDefinition {
   final RoomId bedroomRoomId;
   final HotspotId saveSpotHotspotId;
   final int bodyColorHex;
+  final CharacterGender gender;
+
+  bool get isFemale => gender == CharacterGender.female;
 }
 
 /// Live mutable/copyable state for a single character.

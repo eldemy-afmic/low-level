@@ -3,7 +3,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/character.dart';
 import 'game/life_game.dart';
+import 'ui/character_select.dart';
 import 'ui/feedback_banner.dart';
 import 'ui/hotspot_cloud_overlay.dart';
 import 'ui/hud_overlay.dart';
@@ -32,39 +34,52 @@ class LowLevelApp extends StatefulWidget {
 }
 
 class _LowLevelAppState extends State<LowLevelApp> {
-  late final LifeGame _game;
+  LifeGame? _activeGame;
 
-  @override
-  void initState() {
-    super.initState();
-    _game = LifeGame();
+  void _startWithCharacter(CharacterDefinition definition) {
+    setState(() {
+      _activeGame = LifeGame(
+        playerDefinition: definition,
+        onReturnToCharacterSelect: _returnToMenu,
+      );
+    });
+  }
+
+  void _returnToMenu() {
+    setState(() {
+      _activeGame = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final game = _activeGame;
     return MaterialApp(
       title: 'Low-Level',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: true),
       home: Directionality(
         textDirection: TextDirection.rtl,
-        child: Scaffold(
-          body: GameWidget<LifeGame>(
-            game: _game,
-            initialActiveOverlays: const [
-              LifeGame.hudOverlayId,
-              LifeGame.cloudOverlayId,
-              LifeGame.feedbackOverlayId,
-            ],
-            overlayBuilderMap: {
-              LifeGame.hudOverlayId: (_, game) => HudOverlay(game: game),
-              LifeGame.cloudOverlayId: (_, game) =>
-                  HotspotCloudOverlay(game: game),
-              LifeGame.feedbackOverlayId: (_, game) =>
-                  FeedbackBannerOverlay(game: game),
-            },
-          ),
-        ),
+        child: game == null
+            ? CharacterSelectScreen(onSelectCharacter: _startWithCharacter)
+            : Scaffold(
+                body: GameWidget<LifeGame>(
+                  key: ValueKey(game.playerDefinition.id),
+                  game: game,
+                  initialActiveOverlays: const [
+                    LifeGame.hudOverlayId,
+                    LifeGame.cloudOverlayId,
+                    LifeGame.feedbackOverlayId,
+                  ],
+                  overlayBuilderMap: {
+                    LifeGame.hudOverlayId: (_, g) => HudOverlay(game: g),
+                    LifeGame.cloudOverlayId: (_, g) =>
+                        HotspotCloudOverlay(game: g),
+                    LifeGame.feedbackOverlayId: (_, g) =>
+                        FeedbackBannerOverlay(game: g),
+                  },
+                ),
+              ),
       ),
     );
   }

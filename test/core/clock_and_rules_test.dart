@@ -221,6 +221,36 @@ void main() {
       expect(mealState.platedFor, isEmpty);
       expect(state.satiety, 78); // 30 + 50 - floor(30 * 5/60 = 2.5)
     });
+
+    test('each character can eat only once per shared meal until next meal starts', () {
+      final mealState = SharedMealState();
+      mealState.startMeal(MealSlotId.breakfast);
+
+      final state = CharacterState(id: CharacterId.omar, satiety: 30);
+      final clock = GameClock(totalMinutes: 540);
+
+      final first = GameRules.executeSharedMeal(
+        state: state,
+        clock: clock,
+        currentRoom: livingRoom,
+        mealState: mealState,
+      );
+      expect(first.success, isTrue);
+      expect(mealState.isMealAvailableFor(CharacterId.omar), isFalse);
+
+      // Trying to eat the same meal again is rejected.
+      final second = GameRules.executeSharedMeal(
+        state: state,
+        clock: clock,
+        currentRoom: livingRoom,
+        mealState: mealState,
+      );
+      expect(second.success, isFalse);
+
+      // Starting the next meal (lunch) makes food available again.
+      mealState.startMeal(MealSlotId.lunch);
+      expect(mealState.isMealAvailableFor(CharacterId.omar), isTrue);
+    });
   });
 }
 

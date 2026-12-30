@@ -1,8 +1,9 @@
-/// Data-driven daily meal schedule and rotating grocery runner helper.
+/// Data-driven daily meal schedule, rotating grocery runner and NPC routines.
 library;
 
 import '../core/action.dart';
 import '../core/clock.dart';
+import '../core/npc_brain.dart';
 import '../core/rules.dart';
 import '../core/scheduler.dart';
 import '../core/world.dart';
@@ -69,3 +70,101 @@ void scheduleMealsForDay(EventScheduler scheduler, int day) {
   }
 }
 
+/// Builds a readable daily routine for each housemate using their own bedroom.
+List<NpcRoutineEntry> routineForCharacter(CharacterId id, RoomId bedroomId) {
+  switch (id) {
+    case CharacterId.omar:
+      return [
+        const NpcRoutineEntry(
+          startMinuteOfDay: 360, // 06:00 AM - 08:30 AM
+          endMinuteOfDay: 510,
+          roomId: RoomId.kitchen,
+        ),
+        NpcRoutineEntry(
+          startMinuteOfDay: 510,
+          endMinuteOfDay: 840,
+          roomId: bedroomId,
+          hotspotId: HotspotId.omarDesk,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 840,
+          endMinuteOfDay: 1140,
+          roomId: RoomId.livingRoom,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 1140,
+          endMinuteOfDay: 1380,
+          roomId: RoomId.livingRoom,
+        ),
+        NpcRoutineEntry(
+          startMinuteOfDay: 1380, // 11:00 PM - 06:00 AM
+          endMinuteOfDay: 360,
+          roomId: bedroomId,
+          hotspotId: HotspotId.omarBed,
+          preferSleep: true,
+        ),
+      ];
+    case CharacterId.sara:
+      return [
+        const NpcRoutineEntry(
+          startMinuteOfDay: 360,
+          endMinuteOfDay: 540,
+          roomId: RoomId.livingRoom,
+        ),
+        NpcRoutineEntry(
+          startMinuteOfDay: 540,
+          endMinuteOfDay: 840,
+          roomId: bedroomId,
+          hotspotId: HotspotId.saraVanity,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 840,
+          endMinuteOfDay: 1080,
+          roomId: RoomId.kitchen,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 1080,
+          endMinuteOfDay: 1380,
+          roomId: RoomId.livingRoom,
+        ),
+        NpcRoutineEntry(
+          startMinuteOfDay: 1380,
+          endMinuteOfDay: 360,
+          roomId: bedroomId,
+          hotspotId: HotspotId.saraBed,
+          preferSleep: true,
+        ),
+      ];
+    case CharacterId.ali:
+      return [
+        NpcRoutineEntry(
+          startMinuteOfDay: 360,
+          endMinuteOfDay: 540,
+          roomId: bedroomId,
+          hotspotId: HotspotId.aliStash,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 540,
+          endMinuteOfDay: 780,
+          roomId: RoomId.upperHallway,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 780,
+          endMinuteOfDay: 1110,
+          roomId: RoomId.livingRoom,
+        ),
+        const NpcRoutineEntry(
+          startMinuteOfDay: 1110,
+          endMinuteOfDay: 1380,
+          roomId: RoomId.kitchen,
+        ),
+        NpcRoutineEntry(
+          startMinuteOfDay: 1380,
+          endMinuteOfDay: 360,
+          roomId: bedroomId,
+          hotspotId: HotspotId.aliBed,
+          preferSleep: true,
+        ),
+      ];
+  }
+}

@@ -16,7 +16,7 @@ Implements [decision 003](../decisions/003-food-split-and-shared-meals.md):
 ## Confirmed & open defaults (see [GAME_RULES.md](../product/GAME_RULES.md))
 
 - **Confirmed:** Shared meal lasts `30 min`, grants `satiety +50` (`mood +5` when eating together), and starting inventory is `1 snack` (`+40` satiety, base price `20`).
-- **Open:** Behavior when it is the **player's** day to fetch groceries (objective reminder vs. NPC fallback).
+- **Confirmed (strict grocery duty):** Every meal shows a reminder banner 30 min prior when it is the player's turn; **no NPC can replace the runner**. After a **15-minute grace window**, reputation (`-5`) and mood (`-5`) drop, a **red alarm** fires, and the character automatically walks to `باب الشقة`. Missing mealtime cancels that meal for **everyone** (nobody eats; future extra consequences planned).
 - **Open (Phase 5):** Distinct stats for snacks vs. drinks.
 
 ## Acceptance examples

@@ -58,7 +58,7 @@ const WaypointId wpStairBottom = WaypointId('stair_bottom');
 // --- Rooms ---
 const RoomDefinition omarBedroom = RoomDefinition(
   id: RoomId.omarBedroom,
-  label: 'اوضة عمر',
+  label: 'اوضة أبو علي',
   floorIndex: 1,
   left: 60,
   top: bedroomTop,
@@ -73,7 +73,7 @@ const RoomDefinition omarBedroom = RoomDefinition(
 
 const RoomDefinition saraBedroom = RoomDefinition(
   id: RoomId.saraBedroom,
-  label: 'اوضة سارة',
+  label: 'اوضة بكرية',
   floorIndex: 1,
   left: 446,
   top: bedroomTop,
@@ -88,7 +88,7 @@ const RoomDefinition saraBedroom = RoomDefinition(
 
 const RoomDefinition aliBedroom = RoomDefinition(
   id: RoomId.aliBedroom,
-  label: 'اوضة علي',
+  label: 'اوضة سيف',
   floorIndex: 1,
   left: 833,
   top: bedroomTop,

@@ -10,9 +10,10 @@
 - **Cooldown:** `1 game hour` (60 minutes) per character pair prevents spamming.
 - At `mood == 0`, relationship gain is **halved** per [SIM-02](SIM-02-needs-and-failures.md).
 
-## Open default
+## Confirmed rule
 
-- Confirm whether both characters gain the **actor's** `charm`, or each gains the other's `charm`.
+- Both characters gain the **actor's `charm`** (halved if actor `mood == 0`).
+- Tapping an NPC opens a **distinct scalloped social cloud popup** above them with their name, relationship score, and `دردش` button (or cooldown timer).
 
 ## Acceptance examples
 

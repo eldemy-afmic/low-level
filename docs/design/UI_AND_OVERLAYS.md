@@ -19,9 +19,10 @@ All menus, HUD bars, floating action popups and message banners are **Flutter wi
 - **Need bars directly below:** Compact color-coded bars for `Energy`, `Satiety`, `Mood`, `Reputation` (with warning pulse/tint when `< 20` or `== 0`), plus personal snack/drink count badge.
 - **Middle:** Unobstructed live Flame cutaway scene with mouse-wheel zoom (pinch later on Android).
 - **Floating hotspot action cloud (replaces fixed bottom bar):**
-  - Stays **hidden while walking**; pops open right **when the character arrives** at the hotspot, anchored directly above the prop (tracking camera zoom, pan and window resize, clamped inside the viewport).
-  - Prop labels stay clean without `(حفظ)` suffixes (e.g., `المكتب`, `التسريحة`, `المخبأ`); the cloud displays the actions (e.g., `نام`, `كل سناك`, `كل الوجبة`, `احفظ`, `اسرق`, `انزل الشارع`) for player confirmation.
-  - Disabled buttons with unmet requirements explain why clearly (e.g., `طاقتك أقل من 30`).
+  - **Gamey scalloped cartoon cloud shape** (`CustomPainter` puffy lobes, thick dark outline, gentle bobbing idle animation, spring pop-in, and interactive press/hover feedback).
+  - Stays **hidden while walking**; pops open right **when the character arrives**, anchored directly above the prop (flips cleanly below when zoomed near the top HUD).
+  - **Props cloud:** warm cream/ivory cloud with golden action buttons (`نام`, `كل سناك`, `كل الوجبة`, `احفظ`, `اسرق`, `انزل الشارع`); prop labels stay clean without `(حفظ)` suffixes.
+  - **NPC social cloud (distinct style):** sky-blue/cool-tinted cloud with character badge, relationship score pill, and `دردش` button (or remaining cooldown).
 
 ### 3. Feedback (`feedback`)
 - **Speech bubbles:** Short expressive reactions above characters (e.g., `Zzz...`, `Hey! My money!`, `Yum!`, `So tired...`).

@@ -1,6 +1,8 @@
 import 'package:flame/components.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'player_component.dart';
+
 /// Cartoon speech bubble hovering above a character's head inside Flame.
 class SpeechBubbleComponent extends PositionComponent {
   SpeechBubbleComponent({required this.target})
@@ -54,6 +56,9 @@ class SpeechBubbleComponent extends PositionComponent {
 
   @override
   void render(Canvas canvas) {
+    final targetChar = target;
+    if (targetChar is PlayerComponent && targetChar.isHiddenOutside) return;
+
     final text = _text;
     if (text == null || text.isEmpty) return;
 

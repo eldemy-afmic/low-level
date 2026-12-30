@@ -5,9 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../core/action.dart';
 import '../core/character.dart';
 import '../core/clock.dart';
+import '../core/npc_brain.dart';
 import '../core/pathfinding.dart';
 import '../core/rules.dart';
 import '../core/scheduler.dart';
+import '../core/social.dart';
 import '../core/world.dart';
 import '../data/characters.dart';
 import '../data/rooms.dart';
@@ -22,6 +24,7 @@ import 'components/target_marker_component.dart';
 /// Immutable snapshot driving the Egyptian Arabic top HUD overlay.
 class HudSnapshot {
   const HudSnapshot({
+    required this.playerName,
     required this.clockLabel,
     required this.money,
     required this.roomLabel,
@@ -32,8 +35,11 @@ class HudSnapshot {
     required this.snacks,
     required this.activeMealLabel,
     required this.hasPlatedMeal,
+    required this.groceryDutyLabel,
+    required this.groceryAlarmActive,
   });
 
+  final String playerName;
   final String clockLabel;
   final int money;
   final String roomLabel;
@@ -44,9 +50,28 @@ class HudSnapshot {
   final int snacks;
   final String? activeMealLabel;
   final bool hasPlatedMeal;
+  final String? groceryDutyLabel;
+  final bool groceryAlarmActive;
 }
 
-/// Action entry shown inside the floating cloud popup above a hotspot.
+/// Visual style for the floating scalloped cartoon cloud.
+enum CloudStyle {
+  prop,
+  npc,
+}
+
+/// Feedback banner message supporting calm info vs. red alarm styling.
+class FeedbackMessage {
+  const FeedbackMessage({
+    required this.text,
+    this.isAlarm = false,
+  });
+
+  final String text;
+  final bool isAlarm;
+}
+
+/// Action entry shown inside the floating cloud popup.
 class CloudActionOption {
   const CloudActionOption({
     required this.actionId,
@@ -61,44 +86,62 @@ class CloudActionOption {
   final String? disabledReason;
 }
 
-/// Screen-space popup payload emitted when the player arrives at a hotspot.
+/// Screen-space popup payload emitted when the player arrives at a hotspot or NPC.
 class CloudPopupState {
   const CloudPopupState({
-    required this.hotspot,
+    required this.popupKey,
+    required this.style,
+    required this.title,
     required this.screenTopAnchor,
     required this.screenBottomAnchor,
     required this.actions,
+    this.subtitle,
+    this.relationshipScore,
+    this.accentColorHex,
   });
 
-  final Hotspot hotspot;
+  final String popupKey;
+  final CloudStyle style;
+  final String title;
+  final String? subtitle;
+  final int? relationshipScore;
+  final int? accentColorHex;
 
-  /// Screen position at the hotspot's top-center edge.
+  /// Screen position at the target's top-center edge.
   final Offset screenTopAnchor;
 
-  /// Screen position at the hotspot's bottom-center edge (used when flipped below).
+  /// Screen position at the target's bottom-center edge (used when flipped below).
   final Offset screenBottomAnchor;
   final List<CloudActionOption> actions;
 }
 
-/// Phase 3 Flame game shell: 2-floor cutaway house, clock (Day 1, 06:00 AM),
-/// uniform hourly drain, state-specific failures, Eat Snack, Sleep, Shared Meal
-/// skeleton, Egyptian Arabic speech bubbles and floating hotspot cloud popup.
+/// Phase 4 Flame game shell: playable character + 2 autonomous NPC housemates,
+/// step-by-step simulation during time skips, strict per-meal grocery deadline
+/// with red alarm + auto-walk, mutual Chat with 1h cooldown, and scalloped
+/// animated prop & NPC clouds.
 class LifeGame extends FlameGame with ScrollDetector {
   LifeGame({
     this.scene = houseScene,
     this.spawnPoint = houseSpawnPoint,
     this.playerDefinition = omarDefinition,
+    this.onReturnToCharacterSelect,
   }) : _pathfinder = Pathfinder(scene),
        clock = GameClock(),
-       playerState = CharacterState(
-         id: playerDefinition.id,
-         roomId: RoomId.livingRoom,
-       ),
        mealState = SharedMealState(
          currentDay: 1,
          assignedRunnerId: groceryRunnerForDay(1),
        ),
-       scheduler = EventScheduler() {
+       scheduler = EventScheduler(),
+       relationships = RelationshipBook() {
+    for (final def in allCharacters) {
+      final initialRoom = def.id == playerDefinition.id
+          ? RoomId.livingRoom
+          : def.bedroomRoomId;
+      allStates[def.id] = CharacterState(id: def.id, roomId: initialRoom);
+      if (def.id != playerDefinition.id) {
+        npcRuntime[def.id] = NpcRuntimeState(characterId: def.id);
+      }
+    }
     scheduleMealsForDay(scheduler, 1);
     hudNotifier = ValueNotifier<HudSnapshot>(_buildHudSnapshot());
   }
@@ -113,28 +156,38 @@ class LifeGame extends FlameGame with ScrollDetector {
   final SceneDefinition scene;
   final WorldPoint spawnPoint;
   final CharacterDefinition playerDefinition;
+  final VoidCallback? onReturnToCharacterSelect;
   final Pathfinder _pathfinder;
 
   final GameClock clock;
-  final CharacterState playerState;
+  final Map<CharacterId, CharacterState> allStates = {};
+  final Map<CharacterId, NpcRuntimeState> npcRuntime = {};
   final SharedMealState mealState;
   final EventScheduler scheduler;
+  final RelationshipBook relationships;
+
+  CharacterState get playerState => allStates[playerDefinition.id]!;
 
   HouseCameraController? _cameraController;
-  late final PlayerComponent _player;
-  late final SpeechBubbleComponent _speechBubble;
-  late final TargetMarkerComponent _targetMarker;
+  final Map<CharacterId, PlayerComponent> _characterComponents = {};
+  final Map<CharacterId, SpeechBubbleComponent> _speechBubbles = {};
   final Map<HotspotId, HotspotComponent> _hotspotComponents = {};
+  late final TargetMarkerComponent _targetMarker;
+
+  PlayerComponent get _player => _characterComponents[playerDefinition.id]!;
 
   Hotspot? _pendingHotspot;
   Hotspot? _arrivedHotspot;
+  CharacterId? _pendingNpcId;
+  CharacterId? _arrivedNpcId;
   double _minuteAccumulator = 0;
 
   late final ValueNotifier<HudSnapshot> hudNotifier;
   final ValueNotifier<int> zoomPercentNotifier = ValueNotifier<int>(100);
   final ValueNotifier<CloudPopupState?> cloudPopupNotifier =
       ValueNotifier<CloudPopupState?>(null);
-  final ValueNotifier<String?> feedbackNotifier = ValueNotifier<String?>(null);
+  final ValueNotifier<FeedbackMessage?> feedbackNotifier =
+      ValueNotifier<FeedbackMessage?>(null);
 
   @override
   Color backgroundColor() => const Color(0xFF1F242B);
@@ -196,18 +249,37 @@ class LifeGame extends FlameGame with ScrollDetector {
     _targetMarker = TargetMarkerComponent()..priority = 3;
     await world.add(_targetMarker);
 
-    _player = PlayerComponent(
-      initialPosition: spawnPoint,
-      label: playerDefinition.name,
-      bodyColor: Color(playerDefinition.bodyColorHex),
-      onArrived: _handleArrival,
-    );
-    await world.add(_player);
+    // Spawn player + 2 autonomous NPC housemates.
+    for (final def in allCharacters) {
+      final isNpc = def.id != playerDefinition.id;
+      final initialPoint = isNpc ? _initialNpcSpawn(def) : spawnPoint;
+      final comp = PlayerComponent(
+        characterId: def.id,
+        initialPosition: initialPoint,
+        label: def.name,
+        bodyColor: Color(def.bodyColorHex),
+        isNpc: isNpc,
+        onArrived: isNpc ? null : _handlePlayerArrival,
+        onCharacterTap: isNpc ? _handleNpcTap : null,
+        onDrag: cameraController.panByScreenDelta,
+      );
+      _characterComponents[def.id] = comp;
+      await world.add(comp);
 
-    _speechBubble = SpeechBubbleComponent(target: _player);
-    await world.add(_speechBubble);
+      final bubble = SpeechBubbleComponent(target: comp);
+      _speechBubbles[def.id] = bubble;
+      await world.add(bubble);
+    }
 
     _emitHud();
+  }
+
+  WorldPoint _initialNpcSpawn(CharacterDefinition def) {
+    final doorWp = scene.waypointsInRoom(def.bedroomRoomId).firstWhere(
+      (wp) => wp.isDoor,
+      orElse: () => scene.waypointsInRoom(def.bedroomRoomId).first,
+    );
+    return doorWp.position;
   }
 
   @override
@@ -215,21 +287,27 @@ class LifeGame extends FlameGame with ScrollDetector {
     super.update(dt);
     if (!isLoaded) return;
 
-    final currentRoom = scene.roomAt(_player.worldPosition);
-    if (currentRoom != null && currentRoom.id != playerState.roomId) {
-      playerState.roomId = currentRoom.id;
-      _emitHud();
+    // Keep tracked room IDs fresh as characters walk through doorways.
+    var hudDirty = false;
+    for (final entry in _characterComponents.entries) {
+      final room = scene.roomAt(entry.value.worldPosition);
+      if (room != null && allStates[entry.key]!.roomId != room.id) {
+        allStates[entry.key]!.roomId = room.id;
+        if (entry.key == playerDefinition.id) hudDirty = true;
+      }
     }
 
     _minuteAccumulator += dt;
-    var advancedAny = false;
     while (_minuteAccumulator >= secondsPerGameMinute) {
       _minuteAccumulator -= secondsPerGameMinute;
-      _stepOneMinute();
-      advancedAny = true;
+      _stepOneMinute(isTimeSkip: false);
+      hudDirty = true;
     }
-    if (advancedAny) {
+
+    if (hudDirty) {
       _emitHud();
+    }
+    if (_arrivedNpcId != null || _arrivedHotspot != null) {
       _refreshCloudPopupPosition();
     }
   }
@@ -253,11 +331,16 @@ class LifeGame extends FlameGame with ScrollDetector {
   }
 
   void dismissCloud() {
-    _clearHotspotSelection();
+    _clearSelection();
   }
 
-  /// Executes an action confirmed from the floating cloud popup.
-  void confirmHotspotAction(ActionId actionId) {
+  /// Executes an action confirmed from either the prop cloud or NPC social cloud.
+  void confirmCloudAction(ActionId actionId) {
+    if (actionId == ActionId.chat && _arrivedNpcId != null) {
+      _confirmChat(_arrivedNpcId!);
+      return;
+    }
+
     final hotspot = _arrivedHotspot;
     if (hotspot == null) return;
 
@@ -279,12 +362,18 @@ class LifeGame extends FlameGame with ScrollDetector {
           hotspot: hotspot,
         );
       case ActionId.sharedMeal:
+        final eatingTogether = allStates.values.any(
+          (s) => s.id != playerState.id && s.roomId == RoomId.livingRoom,
+        );
         result = GameRules.executeSharedMeal(
           state: playerState,
           clock: clock,
           currentRoom: currentRoom,
           mealState: mealState,
+          eatingTogether: eatingTogether,
         );
+      case ActionId.goOutside:
+        result = _handlePlayerFrontDoorExit();
       case ActionId.saveGame:
         result = const ActionResult(
           success: true,
@@ -297,42 +386,211 @@ class LifeGame extends FlameGame with ScrollDetector {
           bubbleText: 'لسه شوية!',
           message: 'السرقة وعواقبها هتتفعل في المرحلة 6',
         );
-      case ActionId.goOutside:
-        result = const ActionResult(
-          success: true,
-          bubbleText: 'الشارع قريبًا!',
-          message: 'الشارع والمحل والشغل هيتفتحوا في المرحلة 5',
-        );
+      case ActionId.chat:
+        result = const ActionResult(success: false, message: '');
     }
 
+    // Step NPCs, drains, meal reminders and alarms through skipped minutes!
     if (result.elapsedMinutes > 0) {
-      _processDueEvents();
+      _advanceOtherCharactersForSkip(result.elapsedMinutes);
       _ensureMealsScheduledForCurrentDay();
+      _processDueEvents();
+      _checkGroceryDeadline(isTimeSkip: true);
     }
 
     if (result.bubbleText != null) {
-      _speechBubble.show(result.bubbleText!);
+      _speechBubbles[playerDefinition.id]?.show(result.bubbleText!);
     }
-    feedbackNotifier.value = result.message;
-    _clearHotspotSelection();
+    if (result.message.isNotEmpty) {
+      feedbackNotifier.value = FeedbackMessage(
+        text: result.message,
+        isAlarm: result.isAlarm,
+      );
+    }
+    _clearSelection();
     _emitHud();
   }
 
-  void _stepOneMinute() {
+  void _confirmChat(CharacterId targetId) {
+    final targetDef = characterById(targetId);
+    final targetState = allStates[targetId]!;
+    final result = GameRules.executeChat(
+      actor: playerState,
+      actorDefinition: playerDefinition,
+      target: targetState,
+      targetDefinition: targetDef,
+      relationships: relationships,
+      clock: clock,
+      currentRoom: scene.roomById(playerState.roomId),
+    );
+
+    if (result.elapsedMinutes > 0) {
+      _advanceOtherCharactersForSkip(result.elapsedMinutes);
+      _ensureMealsScheduledForCurrentDay();
+      _processDueEvents();
+      _checkGroceryDeadline(isTimeSkip: true);
+    }
+
+    if (result.bubbleText != null) {
+      _speechBubbles[playerDefinition.id]?.show(result.bubbleText!);
+    }
+    if (result.targetBubbleText != null) {
+      _speechBubbles[targetId]?.show(result.targetBubbleText!);
+    }
+    feedbackNotifier.value = FeedbackMessage(
+      text: result.message,
+      isAlarm: result.isAlarm,
+    );
+    _clearSelection();
+    _emitHud();
+  }
+
+  ActionResult _handlePlayerFrontDoorExit() {
+    if (mealState.assignedRunnerId == playerDefinition.id &&
+        mealState.pendingGroceryMealId != null &&
+        !mealState.groceriesReady) {
+      final mealLabel = mealState.pendingGroceryMealId!.arabicLabel;
+      clock.advanceMinutes(NpcBrain.groceryOutsideDurationMinutes);
+      GameRules.applyUniformDrain(
+        playerState,
+        NpcBrain.groceryOutsideDurationMinutes,
+      );
+      mealState.markGroceriesFetched();
+      return ActionResult(
+        success: true,
+        elapsedMinutes: NpcBrain.groceryOutsideDurationMinutes,
+        bubbleText: 'جبت الأكل!',
+        message: 'رجعت بحاجات $mealLabel! الأكل جاهز لميعاده على السُفرة',
+      );
+    }
+
+    return const ActionResult(
+      success: true,
+      bubbleText: 'الشارع قريبًا!',
+      message: 'الشارع والمحل والشغل هيتفتحوا في المرحلة 5',
+    );
+  }
+
+  void _stepOneMinute({required bool isTimeSkip}) {
     clock.advanceMinutes(1);
-    final fainted = GameRules.applyUniformDrain(playerState, 1);
-    if (fainted) {
+
+    // Player drain & faint rule
+    final playerFainted = GameRules.applyUniformDrain(playerState, 1);
+    if (playerFainted) {
       final result = GameRules.applyFaint(
         state: playerState,
         clock: clock,
         currentRoom: scene.roomById(playerState.roomId),
       );
-      _speechBubble.show(result.bubbleText ?? 'أغمى عليا!');
-      feedbackNotifier.value = result.message;
-      _clearHotspotSelection();
+      _speechBubbles[playerDefinition.id]?.show(result.bubbleText ?? 'أغمى عليا!');
+      feedbackNotifier.value = FeedbackMessage(
+        text: result.message,
+        isAlarm: true,
+      );
+      _clearSelection();
     }
+
     _ensureMealsScheduledForCurrentDay();
     _processDueEvents();
+    _checkGroceryDeadline(isTimeSkip: isTimeSkip);
+    _tickAllNpcs(isTimeSkip: isTimeSkip);
+  }
+
+  /// Advances both NPCs step-by-step across minutes skipped by a player action.
+  void _advanceOtherCharactersForSkip(int minutes) {
+    final startTotal = clock.totalMinutes - minutes;
+    for (var i = 1; i <= minutes; i++) {
+      final simClock = GameClock(totalMinutes: startTotal + i);
+      _tickAllNpcs(isTimeSkip: true, overrideClock: simClock);
+    }
+  }
+
+  void _tickAllNpcs({required bool isTimeSkip, GameClock? overrideClock}) {
+    final activeClock = overrideClock ?? clock;
+
+    for (final def in allCharacters) {
+      if (def.id == playerDefinition.id) continue;
+      final state = allStates[def.id]!;
+      final npc = npcRuntime[def.id]!;
+      final comp = _characterComponents[def.id];
+
+      final fainted = GameRules.applyUniformDrain(state, 1);
+      if (fainted) {
+        GameRules.applyFaint(
+          state: state,
+          clock: activeClock,
+          currentRoom: scene.roomById(state.roomId),
+        );
+        _speechBubbles[def.id]?.show('أغمى عليا!');
+      }
+
+      final atTarget = comp != null && !comp.isWalking;
+      final decision = NpcBrain.evaluateMinute(
+        state: state,
+        definition: def,
+        npc: npc,
+        clock: activeClock,
+        mealState: mealState,
+        routine: routineForCharacter(def.id, def.bedroomRoomId),
+        scene: scene,
+        atTarget: atTarget,
+      );
+
+      if (decision.steppedOutside && comp != null) {
+        comp.isHiddenOutside = true;
+      }
+      if (decision.returnedWithGroceries && comp != null) {
+        comp.isHiddenOutside = false;
+        final doorPos = scene.waypointById(wpFrontDoor).position;
+        comp.teleportTo(doorPos);
+        state.roomId = RoomId.livingRoom;
+      }
+      if (decision.feedbackMessage != null) {
+        feedbackNotifier.value = FeedbackMessage(text: decision.feedbackMessage!);
+      }
+      if (decision.bubbleText != null) {
+        _speechBubbles[def.id]?.show(decision.bubbleText!);
+      }
+
+      if (comp != null && !npc.isOutside && (decision.moveToHotspot != null || decision.moveToRoom != null)) {
+        _commandNpcMove(def.id, comp, decision.moveToRoom, decision.moveToHotspot, snap: isTimeSkip);
+      }
+    }
+  }
+
+  void _commandNpcMove(
+    CharacterId id,
+    PlayerComponent comp,
+    RoomId? targetRoomId,
+    HotspotId? targetHotspotId, {
+    required bool snap,
+  }) {
+    if (targetHotspotId != null) {
+      final hotspot = scene.hotspotById(targetHotspotId);
+      final route = _pathfinder.resolveHotspotRoute(comp.worldPosition, hotspot);
+      if (snap && route.destination != null) {
+        comp.teleportTo(route.destination!);
+        allStates[id]!.roomId = hotspot.roomId;
+      } else {
+        comp.followPath(route.points);
+      }
+      return;
+    }
+
+    if (targetRoomId != null) {
+      final waypoints = scene.waypointsInRoom(targetRoomId);
+      if (waypoints.isEmpty) return;
+      // Pick the center waypoint so NPCs don't bunch up on the leftmost door
+      // (e.g., wpHallOmar right beneath أوضة أبو علي).
+      final dest = waypoints[waypoints.length ~/ 2].position;
+      if (snap) {
+        comp.teleportTo(dest);
+        allStates[id]!.roomId = targetRoomId;
+      } else {
+        final route = _pathfinder.resolveFloorRoute(comp.worldPosition, dest);
+        if (route != null) comp.followPath(route.points);
+      }
+    }
   }
 
   void _ensureMealsScheduledForCurrentDay() {
@@ -341,6 +599,11 @@ class LifeGame extends FlameGame with ScrollDetector {
       mealState.assignedRunnerId = groceryRunnerForDay(clock.day);
       mealState.groceriesReady = false;
       mealState.activeMealId = null;
+      mealState.eatenBy.clear();
+      mealState.pendingGroceryMealId = null;
+      mealState.groceryDeadlineMinute = null;
+      mealState.groceryAlarmFired = false;
+      mealState.lastMealCancelled = false;
       scheduleMealsForDay(scheduler, clock.day);
     }
   }
@@ -349,23 +612,101 @@ class LifeGame extends FlameGame with ScrollDetector {
     final due = scheduler.drainDue(clock.totalMinutes);
     for (final event in due) {
       if (event.type == ScheduledEventType.mealPrep) {
-        mealState.groceriesReady = false;
-        final runnerName = characterById(
-          event.actorId ?? mealState.assignedRunnerId,
-        ).name;
-        final mealName = _mealFromPayload(event.payload).arabicLabel;
-        feedbackNotifier.value =
-            'دور $runnerName يجيب حاجات $mealName من بره!';
+        final mealId = _mealFromPayload(event.payload);
+        mealState.beginGroceryDuty(
+          mealId,
+          event.triggerAtMinute,
+          GameRules.groceryGraceMinutes,
+        );
+        final runner = mealState.assignedRunnerId;
+        final runnerName = characterById(runner).name;
+        if (runner == playerDefinition.id) {
+          feedbackNotifier.value = FeedbackMessage(
+            text:
+                'دورك تجيب حاجات ${mealId.arabicLabel} من باب الشقة (معاك 15 دقيقة!)',
+          );
+          _speechBubbles[runner]?.show('لازم أنزل أجيب الأكل');
+        } else {
+          feedbackNotifier.value = FeedbackMessage(
+            text: 'دور $runnerName يجيب حاجات ${mealId.arabicLabel} من بره',
+          );
+        }
       } else if (event.type == ScheduledEventType.mealStart) {
         final mealId = _mealFromPayload(event.payload);
-        mealState.groceriesReady = true;
-        mealState.activeMealId = mealId;
-        // Phase 3 skeleton: also keep a plate ready if player isn't in Living Room.
-        if (playerState.roomId != RoomId.livingRoom) {
-          mealState.platedFor.add(playerState.id);
+        if (mealState.groceriesReady) {
+          mealState.startMeal(mealId);
+          for (final id in allStates.keys) {
+            if (allStates[id]!.roomId != RoomId.livingRoom) {
+              mealState.platedFor.add(id);
+            }
+          }
+          feedbackNotifier.value = FeedbackMessage(
+            text: '${mealId.arabicLabel} جاهز على السُفرة في الريسبشن!',
+          );
+        } else {
+          // Strict rule: missed grocery deadline cancels the meal for EVERYONE.
+          mealState.cancelMissedMeal();
+          feedbackNotifier.value = FeedbackMessage(
+            text:
+                'معاد ${mealId.arabicLabel} فات ومحدش جاب الأكل — محدش هياكل الوجبة دي!',
+            isAlarm: true,
+          );
+          _speechBubbles[playerDefinition.id]?.show('مفيش أكل!');
         }
-        feedbackNotifier.value =
-            '${mealId.arabicLabel} جاهز على السُفرة في الريسبشن!';
+      }
+    }
+  }
+
+  void _checkGroceryDeadline({required bool isTimeSkip}) {
+    final pendingMeal = mealState.pendingGroceryMealId;
+    final deadline = mealState.groceryDeadlineMinute;
+    if (pendingMeal == null ||
+        deadline == null ||
+        mealState.groceriesReady ||
+        mealState.groceryAlarmFired) {
+      return;
+    }
+
+    if (clock.totalMinutes >= deadline) {
+      mealState.groceryAlarmFired = true;
+      final runnerId = mealState.assignedRunnerId;
+      final runnerDef = characterById(runnerId);
+      final runnerState = allStates[runnerId]!;
+      final alarmResult = GameRules.applyGroceryLatePenalty(
+        runner: runnerState,
+        runnerDefinition: runnerDef,
+        mealId: pendingMeal,
+      );
+
+      feedbackNotifier.value = FeedbackMessage(
+        text: alarmResult.message,
+        isAlarm: true,
+      );
+      _speechBubbles[runnerId]?.show(alarmResult.bubbleText ?? 'اتأخرت!');
+
+      // Automatically move the late runner straight to the Front Door!
+      final frontDoor = scene.hotspotById(HotspotId.livingFrontDoor);
+      if (runnerId == playerDefinition.id) {
+        _clearSelection();
+        _pendingHotspot = frontDoor;
+        _setSelectedHotspot(frontDoor.id);
+        final route = _pathfinder.resolveHotspotRoute(
+          _player.worldPosition,
+          frontDoor,
+        );
+        _targetMarker.showAt(route.destination!);
+        _player.followPath(route.points);
+      } else {
+        final comp = _characterComponents[runnerId];
+        if (comp != null) {
+          _commandNpcMove(
+            runnerId,
+            comp,
+            RoomId.livingRoom,
+            HotspotId.livingFrontDoor,
+            snap: isTimeSkip,
+          );
+        }
       }
     }
   }
@@ -385,19 +726,15 @@ class LifeGame extends FlameGame with ScrollDetector {
     );
     if (route == null || route.points.isEmpty) return;
 
-    _clearHotspotSelection();
-    final destination = route.destination!;
-    _targetMarker.showAt(destination);
+    _clearSelection();
+    _targetMarker.showAt(route.destination!);
     _player.followPath(route.points);
   }
 
   void _handleHotspotTap(Hotspot hotspot) {
-    _setSelectedComponent(hotspot.id);
+    _clearSelection();
+    _setSelectedHotspot(hotspot.id);
     _pendingHotspot = hotspot;
-    _arrivedHotspot = null;
-
-    // Cloud stays hidden while walking (confirmed UX decision).
-    cloudPopupNotifier.value = null;
 
     final route = _pathfinder.resolveHotspotRoute(
       _player.worldPosition,
@@ -405,7 +742,6 @@ class LifeGame extends FlameGame with ScrollDetector {
     );
     final destination = route.destination!;
 
-    // Already standing at the approach point — pop the cloud right away!
     if (_player.worldPosition.distanceTo(destination) <= 2.0) {
       _targetMarker.hide();
       _arrivedHotspot = hotspot;
@@ -417,13 +753,45 @@ class LifeGame extends FlameGame with ScrollDetector {
     _player.followPath(route.points);
   }
 
-  void _handleArrival() {
+  void _handleNpcTap(CharacterId npcId) {
+    final npcComp = _characterComponents[npcId];
+    if (npcComp == null || npcComp.isHiddenOutside) return;
+
+    _clearSelection();
+    npcComp.isSelected = true;
+    _pendingNpcId = npcId;
+
+    final npcPos = npcComp.worldPosition;
+    // Stand slightly beside the NPC so both rectangles remain clearly visible.
+    final approachOffset = npcPos.x < 640 ? 44.0 : -44.0;
+    final targetPoint = WorldPoint(npcPos.x + approachOffset, npcPos.y);
+    final route = _pathfinder.resolveFloorRoute(
+      _player.worldPosition,
+      targetPoint,
+    );
+
+    if (route == null ||
+        _player.worldPosition.distanceTo(route.destination ?? npcPos) <= 12.0) {
+      _targetMarker.hide();
+      _arrivedNpcId = npcId;
+      _refreshCloudPopupPosition();
+      return;
+    }
+
+    _targetMarker.showAt(route.destination!);
+    _player.followPath(route.points);
+  }
+
+  void _handlePlayerArrival() {
     _targetMarker.hide();
-    final hotspot = _pendingHotspot;
-    if (hotspot != null) {
-      _arrivedHotspot = hotspot;
+    if (_pendingHotspot != null) {
+      _arrivedHotspot = _pendingHotspot;
+      _refreshCloudPopupPosition();
+    } else if (_pendingNpcId != null) {
+      _arrivedNpcId = _pendingNpcId;
       _refreshCloudPopupPosition();
     }
+
     final currentRoom = scene.roomAt(_player.worldPosition);
     if (currentRoom != null) {
       playerState.roomId = currentRoom.id;
@@ -432,9 +800,61 @@ class LifeGame extends FlameGame with ScrollDetector {
   }
 
   void _refreshCloudPopupPosition() {
-    final hotspot = _arrivedHotspot;
     final controller = _cameraController;
-    if (hotspot == null || controller == null) {
+    if (controller == null) {
+      cloudPopupNotifier.value = null;
+      return;
+    }
+
+    final npcId = _arrivedNpcId;
+    if (npcId != null) {
+      final comp = _characterComponents[npcId];
+      if (comp == null || comp.isHiddenOutside) {
+        cloudPopupNotifier.value = null;
+        return;
+      }
+      final def = characterById(npcId);
+      final score = relationships.score(playerDefinition.id, npcId);
+      final cooldown = relationships.chatCooldownRemaining(
+        playerDefinition.id,
+        npcId,
+        clock.totalMinutes,
+      );
+      final sameRoom = playerState.roomId == allStates[npcId]!.roomId;
+      final canChat = sameRoom && cooldown == 0;
+
+      final topScreen = controller.worldToScreen(
+        WorldPoint(comp.position.x, comp.position.y - comp.size.y),
+      );
+      final bottomScreen = controller.worldToScreen(
+        WorldPoint(comp.position.x, comp.position.y),
+      );
+
+      cloudPopupNotifier.value = CloudPopupState(
+        popupKey: 'npc_${npcId.name}',
+        style: CloudStyle.npc,
+        title: def.name,
+        subtitle: 'العلاقة: ${score >= 0 ? '+$score' : '$score'}',
+        relationshipScore: score,
+        accentColorHex: def.bodyColorHex,
+        screenTopAnchor: Offset(topScreen.x, topScreen.y),
+        screenBottomAnchor: Offset(bottomScreen.x, bottomScreen.y),
+        actions: [
+          CloudActionOption(
+            actionId: ActionId.chat,
+            label: 'دردش',
+            enabled: canChat,
+            disabledReason: !sameRoom
+                ? (def.isFemale ? 'قرّب منها الأول' : 'قرّب منه الأول')
+                : (cooldown > 0 ? 'استنى $cooldown د' : null),
+          ),
+        ],
+      );
+      return;
+    }
+
+    final hotspot = _arrivedHotspot;
+    if (hotspot == null) {
       cloudPopupNotifier.value = null;
       return;
     }
@@ -445,14 +865,16 @@ class LifeGame extends FlameGame with ScrollDetector {
       WorldPoint(centerX, hotspot.bottom),
     );
     cloudPopupNotifier.value = CloudPopupState(
-      hotspot: hotspot,
+      popupKey: 'hotspot_${hotspot.id.name}',
+      style: CloudStyle.prop,
+      title: hotspot.label,
       screenTopAnchor: Offset(topScreen.x, topScreen.y),
       screenBottomAnchor: Offset(bottomScreen.x, bottomScreen.y),
-      actions: _buildCloudActions(hotspot),
+      actions: _buildHotspotActions(hotspot),
     );
   }
 
-  List<CloudActionOption> _buildCloudActions(Hotspot hotspot) {
+  List<CloudActionOption> _buildHotspotActions(Hotspot hotspot) {
     return hotspot.actionIds.map((actionId) {
       switch (actionId) {
         case ActionId.eatSnack:
@@ -465,33 +887,34 @@ class LifeGame extends FlameGame with ScrollDetector {
           );
         case ActionId.sharedMeal:
           final ready = mealState.isMealAvailableFor(playerState.id);
+          final alreadyAte =
+              !mealState.platedFor.contains(playerState.id) &&
+              mealState.activeMealId != null &&
+              mealState.eatenBy.contains(playerState.id);
           return CloudActionOption(
             actionId: actionId,
             label: mealState.platedFor.contains(playerState.id)
                 ? 'كل الطبق'
                 : actionId.label,
             enabled: ready,
-            disabledReason: ready ? null : 'لسه مفيش وجبة',
-          );
-        case ActionId.sleep:
-          return CloudActionOption(
-            actionId: actionId,
-            label: actionId.label,
-            enabled: true,
-          );
-        case ActionId.saveGame:
-          return CloudActionOption(
-            actionId: actionId,
-            label: actionId.label,
-            enabled: true,
-          );
-        case ActionId.steal:
-          return CloudActionOption(
-            actionId: actionId,
-            label: actionId.label,
-            enabled: true,
+            disabledReason: ready
+                ? null
+                : (alreadyAte ? 'أكلت خلاص' : 'لسه مفيش وجبة'),
           );
         case ActionId.goOutside:
+          final onGroceryDuty =
+              mealState.assignedRunnerId == playerDefinition.id &&
+              mealState.pendingGroceryMealId != null &&
+              !mealState.groceriesReady;
+          return CloudActionOption(
+            actionId: actionId,
+            label: onGroceryDuty ? 'هات الأكل' : actionId.label,
+            enabled: true,
+          );
+        case ActionId.sleep:
+        case ActionId.saveGame:
+        case ActionId.steal:
+        case ActionId.chat:
           return CloudActionOption(
             actionId: actionId,
             label: actionId.label,
@@ -501,22 +924,34 @@ class LifeGame extends FlameGame with ScrollDetector {
     }).toList();
   }
 
-  void _setSelectedComponent(HotspotId? selectedId) {
+  void _setSelectedHotspot(HotspotId? selectedId) {
     for (final entry in _hotspotComponents.entries) {
       entry.value.isSelected = entry.key == selectedId;
     }
   }
 
-  void _clearHotspotSelection() {
+  void _clearSelection() {
     _pendingHotspot = null;
     _arrivedHotspot = null;
-    _setSelectedComponent(null);
+    _pendingNpcId = null;
+    _arrivedNpcId = null;
+    _setSelectedHotspot(null);
+    for (final comp in _characterComponents.values) {
+      comp.isSelected = false;
+    }
     cloudPopupNotifier.value = null;
   }
 
   HudSnapshot _buildHudSnapshot() {
     final room = scene.roomById(playerState.roomId);
+    final pendingMeal = mealState.pendingGroceryMealId;
+    final playerOwesGroceries =
+        pendingMeal != null &&
+        !mealState.groceriesReady &&
+        mealState.assignedRunnerId == playerDefinition.id;
+
     return HudSnapshot(
+      playerName: playerDefinition.name,
       clockLabel: clock.formatArabic(),
       money: playerState.money,
       roomLabel: room.label,
@@ -525,8 +960,18 @@ class LifeGame extends FlameGame with ScrollDetector {
       mood: playerState.mood,
       reputation: playerState.reputation,
       snacks: playerState.snacks,
-      activeMealLabel: mealState.activeMealId?.arabicLabel,
+      activeMealLabel:
+          (mealState.activeMealId != null &&
+              !mealState.eatenBy.contains(playerState.id))
+          ? mealState.activeMealId!.arabicLabel
+          : null,
       hasPlatedMeal: mealState.platedFor.contains(playerState.id),
+      groceryDutyLabel: playerOwesGroceries
+          ? (mealState.groceryAlarmFired
+                ? 'إنذار: هات ${pendingMeal.arabicLabel}!'
+                : 'هات ${pendingMeal.arabicLabel}')
+          : null,
+      groceryAlarmActive: playerOwesGroceries && mealState.groceryAlarmFired,
     );
   }
 

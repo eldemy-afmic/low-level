@@ -46,6 +46,7 @@ enum ActionId {
   sleep('نام'),
   eatSnack('كل سناك'),
   sharedMeal('كل الوجبة'),
+  chat('دردش'),
   saveGame('احفظ'),
   steal('اسرق'),
   goOutside('انزل الشارع');

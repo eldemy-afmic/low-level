@@ -60,5 +60,19 @@ void main() {
       controller.walkTo(const WorldPoint(200, 586));
       expect(controller.facing, -1);
     });
+
+    test('teleportTo clears queued path and updates position permanently', () {
+      final controller = WalkController(
+        initialPosition: const WorldPoint(253, 374),
+        speedUnitsPerSecond: 200,
+      );
+      controller.walkTo(const WorldPoint(640, 374));
+      controller.teleportTo(const WorldPoint(895, 586));
+
+      expect(controller.isWalking, isFalse);
+      expect(controller.position, const WorldPoint(895, 586));
+      expect(controller.update(1.0), isFalse);
+      expect(controller.position, const WorldPoint(895, 586));
+    });
   });
 }

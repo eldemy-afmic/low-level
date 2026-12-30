@@ -8,11 +8,11 @@ Player picks one of three original cartoon characters (**Omar**, **Sara**, **Ali
 
 ## Roster
 
-| Character | Personality | Work | Charm | Stealth | Bedroom | Save spot (proposed) |
+| Character | Personality | Work | Charm | Stealth | Bedroom | Save spot (confirmed) |
 | --- | --- | --- | --- | --- | --- | --- |
-| Omar | Hard worker | 8 | 3 | 4 | Omar's Bedroom | Desk / notebook |
-| Sara | Charming | 5 | 9 | 4 | Sara's Bedroom | Vanity / diary |
-| Ali | Sneaky | 4 | 5 | 9 | Ali's Bedroom | Hidden stash box |
+| **أبو علي** *(id: `omar`)* | Hard worker (`مجتهد`) | 8 | 3 | 4 | `اوضة أبو علي` | `المكتب` (Desk) |
+| **بكرية** *(id: `sara`)* | Charming (`دمها خفيف`) | 5 | 9 | 4 | `اوضة بكرية` | `التسريحة` (Vanity) |
+| **سيف** *(id: `ali`)* | Sneaky (`شقي ومكار`) | 4 | 5 | 9 | `اوضة سيف` | `المخبأ` (Stash box) |
 
 Starting stats for everyone: energy `80`, satiety `70`, mood `60`, money `100`, reputation `50`, relationships `0`, personal snack inventory (default `1` snack).
 
