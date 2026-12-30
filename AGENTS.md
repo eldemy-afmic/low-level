@@ -5,12 +5,12 @@ These instructions apply throughout the repository. The project is a single-play
 ## Non-negotiable working agreement
 
 1. **Never commit anything unless the user explicitly asks for that commit.** Approval to plan, implement, fix, test or finish work does not authorize a commit. Do not stage, amend, push, publish, deploy or overwrite unrelated edits.
-2. **Build one phase at a time.** Stop after each phase so the owner can run it, verify it and report back. Do not start the next phase automatically.
+2. **Plan and ask before building every phase; build one phase at a time.** Before writing code for any phase, present a concise plan of what will be built and ask any clarifying questions needed, then wait for owner confirmation. Stop after each phase so the owner can run it, verify it and report back. Do not start the next phase automatically.
 3. **Ask instead of guessing.** When a design choice, mechanic, number or platform rule is unclear, ask the owner before writing dependent code. Keep proposals and open questions clearly separate from confirmed requirements.
 4. **Stay within the requested scope.** Implement only the files needed for the approved phase or task. Provide complete files with their paths, exact commands to run, and clear test/acceptance steps.
 5. **Develop Linux & Windows first, keeping Android ready.** Share all game logic and UI overlays across platforms. Preserve landscape layout, touch-friendly hotspot sizes, safe areas and zoom support so Android adaptation stays straightforward.
 6. **Keep project documentation current automatically.** Whenever the owner agrees to, adds, changes or withdraws a decision, feature or rule, update the authoritative Markdown files in the same turn without waiting for a separate request. Respect explicit instructions to leave files unchanged.
-7. **The owner builds and runs the app on Linux (and later Windows/Android).** The Flutter SDK lives on the owner's Linux machine (not this Windows machine). Leave `flutter pub get`, `flutter analyze`, `flutter test` and `flutter run` execution to the owner unless the environment actually provides Flutter. Report build and runtime checks honestly as awaiting owner verification.
+7. **Builds and tests run on Linux (and later Windows/Android).** The active machine is Linux with the Flutter SDK installed (`/home/admins/development/flutter/bin/flutter`). Run `flutter pub get`, `flutter analyze` and `flutter test` directly when Flutter is available in the environment; leave interactive GUI verification (`flutter run -d linux`, plus later Windows/Android checks) to the owner unless explicitly run and verified. Report build and runtime checks honestly.
 8. **All content must be original.** Characters, art, names, dialogue, music, sound effects and room layouts must be original. Classic comedy sneaking games (such as *Neighbours from Hell*) are referenced solely for genre and cutaway visual framing.
 
 ## Start here

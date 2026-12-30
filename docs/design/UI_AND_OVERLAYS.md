@@ -1,6 +1,6 @@
 # UI and overlays
 
-All menus, HUD bars, action buttons and message banners are **Flutter widgets** mounted via `FlameGame.overlays`. Speech bubbles attached to characters can live inside Flame (so they track moving heads and zoom cleanly) with crisp cartoon styling.
+All menus, HUD bars, floating action popups and message banners are **Flutter widgets** mounted via `FlameGame.overlays`. All player-facing copy uses **Egyptian Arabic (العامية المصرية)** with **RTL** direction (`TextDirection.rtl`). Speech bubbles attached to characters can live inside Flame (so they track moving heads and zoom cleanly) with crisp cartoon styling.
 
 ## Screens & overlay layout
 
@@ -18,10 +18,10 @@ All menus, HUD bars, action buttons and message banners are **Flutter widgets** 
 - **Top bar:** Day counter, 12-hour **AM/PM clock** (`Day 1 · 06:00 AM`), current **money**, current scene/room label, and **Pause** button.
 - **Need bars directly below:** Compact color-coded bars for `Energy`, `Satiety`, `Mood`, `Reputation` (with warning pulse/tint when `< 20` or `== 0`), plus personal snack/drink count badge.
 - **Middle:** Unobstructed live Flame cutaway scene with mouse-wheel zoom (pinch later on Android).
-- **Bottom action bar (`action_bar`):**
-  - Displays **only actions valid in the current room/context** (e.g., `Eat Snack`, `Eat Meal`, `Sleep`, `Work`, `Buy Snack`, `Chat`, `Steal`, `Save`).
-  - When the player taps/clicks a **hotspot**, the character auto-walks there and the matching action button **highlights/opens for confirmation** (no accidental instant trigger).
-  - Disabled buttons with unmet requirements (e.g., `Work` when `energy < 30`) remain clearly explained if selected/hovered or show a short requirement chip.
+- **Floating hotspot action cloud (replaces fixed bottom bar):**
+  - Stays **hidden while walking**; pops open right **when the character arrives** at the hotspot, anchored directly above the prop (tracking camera zoom, pan and window resize, clamped inside the viewport).
+  - Prop labels stay clean without `(حفظ)` suffixes (e.g., `المكتب`, `التسريحة`, `المخبأ`); the cloud displays the actions (e.g., `نام`, `كل سناك`, `كل الوجبة`, `احفظ`, `اسرق`, `انزل الشارع`) for player confirmation.
+  - Disabled buttons with unmet requirements explain why clearly (e.g., `طاقتك أقل من 30`).
 
 ### 3. Feedback (`feedback`)
 - **Speech bubbles:** Short expressive reactions above characters (e.g., `Zzz...`, `Hey! My money!`, `Yum!`, `So tired...`).

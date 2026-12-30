@@ -18,7 +18,7 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 - Traits run from **1 to 10**.
 - Starting values for every character: `energy = 80`, `satiety = 70`, `mood = 60`, `money = 100`, `reputation = 50`, `relationships = 0` with each other character.
 - **Food inventory split:**
-  - Each character has a personal inventory of **snacks and drinks** (starting with equivalent of 1 snack; exact item breakdown open below).
+  - Each character has a personal inventory of **snacks and drinks** (starting with **1 snack**: `+40` satiety, `20` base price; distinct drinks added in Phase 5).
   - **Shared main meals** (3 per day) are free/automatic groceries fetched from outside the house — see [shared meals](../features/ACT-02-shared-meals-and-snacks.md).
 
 ### Value bounds
@@ -41,7 +41,7 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 | Action | Where | Requires | Duration | Direct effect (before uniform drain) |
 | --- | --- | --- | --- | --- |
 | Eat snack / drink | Kitchen (or snack hotspot; confirm) | 1 personal snack/drink | 20 min | Personal item -1, satiety +40 (snacks/drinks tunable) |
-| Shared main meal | House dining table | Meal ready (09:00 AM, 02:30 PM, 07:00 PM) or plated leftover | TBD (e.g., 20–30 min) | Free groceries; refills satiety for all present; saved on plate if busy |
+| Shared main meal | House dining table | Meal ready (09:00 AM, 02:30 PM, 07:00 PM) or plated leftover | **30 min** | Free groceries; **`satiety +50`** (`mood +5` when eaten together); saved on plate if busy |
 | Sleep | Bed *(data-driven `sleepable` hotspot; desks/offices later)* | Nothing *(allowed at any hour)* | 6 h | Energy +60 *(net +36 after 6×4 = -24 drain)* |
 | Work | Office | Energy ≥ 30 | 4 h | Money +`80 + 5 × work`, energy **-14** *(total **-30** with 4×4 = -16 drain)* |
 | Buy snack / drink | Shop | Money ≥ price (base 20) | 10 min | Money -price, personal item +1 |
@@ -68,28 +68,25 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 
 | Condition | Failure / penalty |
 | --- | --- |
-| `energy == 0` | **Faint on the spot** for 2 game hours; wake up with `energy = 25`, `mood -10` *(optional: `reputation -5` if fainting in public)* |
-| `satiety == 0` | Work pay drops by **-50%** |
+| `energy == 0` | **Faint on the spot** for 2 game hours; wake up with `energy = 25`, `mood -10`, and **`reputation -5`** when fainting outside the character's own bedroom |
+| `satiety == 0` | Work pay drops by **-50%** *(stacks multiplicatively with mood `-20%`: `pay × satietyMult × moodMult`, rounded)* |
 | `satiety < 20` (and > 0) | Work pay drops by **-25%** |
 | `mood == 0` | **Half** relationship gain from Chat and **-20%** work pay |
 | `reputation == 0` | Shop charges **+25%** (`25` instead of `20`) and caught/trace risk increases *(exact bonus % open)* |
 
-### Interaction & saves
-- **Hotspot tapping/clicking:** Auto-walks the character to the hotspot and **opens/highlights** the action button for player confirmation (does not auto-trigger immediately).
+### Interaction, language & saves
+- **Game language:** **Egyptian Arabic (العامية المصرية)** with **RTL** layout for all player-facing UI, room labels, hotspot names, action buttons, speech bubbles and feedback messages. *(Code identifiers and engineering docs remain in English.)*
+- **Hotspot tapping/clicking:** Auto-walks the character to the hotspot (cloud stays **hidden while walking**) and pops open a **floating cloud / cartoon popup bubble directly above the hotspot** on arrival with the action button(s) for confirmation (prop labels stay clean without `(حفظ)`, e.g. `المكتب`; the cloud displays `احفظ`).
 - **Save slots:** **Separate save slot per playable character** (Omar, Sara, Ali).
 - **Auto-save:** Enabled (e.g., on action completion, sleep, scheduled event resolution, pause/exit).
-- **Manual save spot:** An in-game hotspot inside the house whose location/prop **differs per playable character**.
+- **Manual save spot:** An in-game hotspot inside the house whose location/prop **differs per playable character** (confirmed: **Omar = Desk/Notebook**, **Sara = Vanity/Diary**, **Ali = Stash Box**).
 
 ## Open policy questions to resolve before relevant phases
 
 | Before phase | Question | Proposed default |
 | --- | --- | --- |
-| Phase 3 | Exact snack vs. drink starting items, prices and stat effects | Start with 1 snack (`+40` satiety, price `20`). Add distinct drinks in Phase 5. |
-| Phase 3 | Duration and satiety gain of a shared main meal | `30 min`, `satiety +50` (and small `mood +5` when eaten together). |
-| Phase 3 | Does Work's `-50%` satiety penalty stack multiplicatively or additively with mood's `-20%`? | Multiplicative (`pay × satietyMult × moodMult`), rounded to int. |
 | Phase 4 | Chat gain: does each character gain the **actor's** `charm`, or each other's `charm`? | Both gain the **actor's** `charm` (halved if actor `mood == 0`). |
 | Phase 4 | When a **third character witness** catches a theft, which relationships drop? | `-30` with the witness immediately, and `-30` with the victim once witness tells them. |
 | Phase 5 | Exact reputation-0 extra caught/trace risk % | `+20%` trace chance (capped at 100%). |
-| Phase 6 | Which specific bedroom prop is each character's save spot? | Omar: desk/notebook; Sara: vanity/diary; Ali: hidden stash box. |
 
 Update this file immediately whenever the owner confirms or adjusts any rule above.

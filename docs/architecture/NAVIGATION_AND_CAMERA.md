@@ -2,22 +2,22 @@
 
 ## House layout (two-floor cutaway)
 
-All three characters share one side-view cutaway house with two floors and five rooms:
+All three characters share one side-view cutaway house with two floors, private bedrooms linked by an upper hallway, and a narrow vertical stairwell connecting the Living Room up to the hallway:
 
 ```text
 +--------------------+--------------------+--------------------+
-|   Omar's Bedroom   |   Sara's Bedroom   |   Ali's Bedroom    |   Floor 1 (Upper)
-|   [Bed] [SaveDesk] |  [Bed] [Vanity]    |  [Bed] [StashBox]  |
-+---------++---------+---------++---------+---------++---------+
-          || (door)            || (hallway / stair landing)
-+---------++-------------------+--------------------+----------+
-|         Kitchen              |         Living Room           |   Floor 0 (Ground)
-|  [Fridge] [Snack Counter]    |  [Dining Table]  [Front Door] |
-+------------------------------+-------------------------------+
-                                                      └──▶ Street (Phase 5)
+|   Omar's Bedroom   |   Sara's Bedroom   |   Ali's Bedroom    |   Floor 1 (Bedrooms)
+|  [Bed] [Desk/Save] | [Bed] [Vanity/Save]|  [Bed] [Stash Box] |
++---------v----------+---------v----------+---------v----------+
+|                  Upper Hallway (door landings)               |   Hallway
++--------------------------------------------------+-----------+
+|        Kitchen        |       Living Room        | Stairwell |   Floor 0 (Ground)
+| [Fridge][SnackCtr]    | [DiningTable][FrontDoor] |  /// up   |
++-----------------------+--------------------------+-----------+
+                                          └──▶ Street (Phase 5)
 ```
 
-*(Exact room widths and waypoint coordinates will be defined in `lib/data/rooms.dart` so all rooms sit cleanly within a single landscape aspect ratio such as `16:9`, e.g., world size `1280 × 720`.)*
+*(Exact coordinates live in `lib/data/rooms.dart` inside a `1280 × 720` landscape world frame.)*
 
 ## Waypoint graph & pathfinding
 

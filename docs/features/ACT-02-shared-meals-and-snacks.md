@@ -13,11 +13,11 @@ Implements [decision 003](../decisions/003-food-split-and-shared-meals.md):
 - **Daily rotating runner:** Each game day a different character goes **outside the house** 30 minutes before mealtime to collect the free groceries.
 - **Eat together & plated leftovers:** Everyone should be at the table at mealtime; if someone is stuck doing something important (e.g., mid-Work or fainted), their share is **placed on a plate** so they eat it when they return.
 
-## Open defaults (see [GAME_RULES.md](../product/GAME_RULES.md))
+## Confirmed & open defaults (see [GAME_RULES.md](../product/GAME_RULES.md))
 
-- Exact duration and satiety gain per shared meal (proposed: `30 min`, `satiety +50`, `mood +5` together).
-- Behavior when it is the **player's** day to fetch groceries (objective reminder vs. NPC fallback).
-- Distinct stats for snacks vs. drinks (Phase 5).
+- **Confirmed:** Shared meal lasts `30 min`, grants `satiety +50` (`mood +5` when eating together), and starting inventory is `1 snack` (`+40` satiety, base price `20`).
+- **Open:** Behavior when it is the **player's** day to fetch groceries (objective reminder vs. NPC fallback).
+- **Open (Phase 5):** Distinct stats for snacks vs. drinks.
 
 ## Acceptance examples
 

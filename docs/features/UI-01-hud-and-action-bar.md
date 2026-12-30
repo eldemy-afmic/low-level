@@ -4,10 +4,10 @@
 
 ## Outcome and scope
 
-Flutter overlay widgets rendered over the Flame canvas (see [UI and overlays](../design/UI_AND_OVERLAYS.md)):
-- **Top bar:** Day, 12-hour **AM/PM clock**, money, room/scene name, Pause button.
-- **Need bars below:** `Energy`, `Satiety`, `Mood`, `Reputation`, plus personal snack/drink count.
-- **Bottom contextual action bar:** Shows only actions possible right here. Clicking/tapping a hotspot auto-walks there and **opens/highlights** its action button for confirmation.
+Flutter overlay widgets rendered over the Flame canvas in **Egyptian Arabic (RTL)** (see [UI and overlays](../design/UI_AND_OVERLAYS.md)):
+- **Top bar:** Day, 12-hour **AM/PM clock** (`ص / م`), money, room/scene name, Pause button.
+- **Need bars below:** `الطاقة`, `الشبع`, `المزاج`, `السمعة`, plus personal snack/drink count.
+- **Floating cloud action popup on the hotspot:** Clicking/tapping a hotspot auto-walks there and opens a **cartoon cloud popup right above the prop** with its action button(s) for confirmation (replaces the fixed bottom bar).
 - Built with `SafeArea` and `44–48px` minimum control height for future Android touch readiness.
 
 ## Acceptance examples

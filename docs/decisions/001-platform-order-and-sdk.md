@@ -6,7 +6,7 @@
 
 ## Context
 
-The original brief targeted Android first. The owner's Flutter SDK is installed on a **Linux** machine (not the Windows editing machine), and Android Studio is not currently installed.
+The original brief targeted Android first. Development and the Flutter SDK are now on **Linux**, and Android Studio is not currently installed.
 
 ## Options
 
@@ -17,4 +17,4 @@ The original brief targeted Android first. The owner's Flutter SDK is installed 
 
 ## Decision and consequences
 
-Target **Linux and Windows first**, keeping Android architecture constraints in place (landscape viewport, 44–48px touch targets, `SafeArea`, unified zoom controller). Code/docs are authored in `c:\ELDemy\low-level`; builds, `flutter analyze`, `flutter test` and runtime verification run on the owner's Linux machine.
+Target **Linux and Windows first**, keeping Android architecture constraints in place (landscape viewport, 44–48px touch targets, `SafeArea`, unified zoom controller). Code/docs are authored and built on the Linux machine (`/home/admins/afmic-apps/tmp/low-level`, Flutter 3.50.4 / Dart 3.14.4); `flutter analyze`, `flutter test` and runtime verification run on Linux (with Windows and Android later).

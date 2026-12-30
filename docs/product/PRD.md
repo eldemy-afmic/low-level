@@ -27,7 +27,7 @@ Android Studio is **not** required until Android builds/emulation begin. See [de
 
 ## Project identity
 
-- **Project root:** `c:\ELDemy\low-level`
+- **Project root:** `/home/admins/afmic-apps/tmp/low-level` (Linux workstation)
 - **Flutter `--org`:** `com.dmy.lowlevel`
 - **Dart package / `--project-name`:** `com_dmy_low_level` *(see [SETUP.md](../development/SETUP.md))*
 - **Technology:** Latest stable Flutter + Flame, Flutter overlays for UI, `shared_preferences` for saves, `flame_audio` for sound, `flame_rive` after Phase 6 prototype.

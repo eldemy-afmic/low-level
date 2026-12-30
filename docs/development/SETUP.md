@@ -1,6 +1,6 @@
 # Local setup
 
-The Flutter SDK lives on the owner's **Linux machine**, not this Windows machine. **Android Studio is not required** until Android builds/emulation begin.
+Development and builds run on **Linux** (primary SDK machine, Flutter 3.50.4 / Dart 3.14.4 at `/home/admins/development/flutter/bin/flutter`). **Android Studio is not required** until Android builds/emulation begin.
 
 ## Package identifier (confirmed)
 
@@ -15,7 +15,7 @@ Required dependencies (Ubuntu/Debian):
 - **Linux desktop build packages:** `curl`, `git`, `unzip`, `xz-utils`, `zip`, `libglu1-mesa`, `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `libstdc++-12-dev` (or current GCC C++ stdlib dev package), `liblzma-dev`
 - **Display session** to launch the GUI (X11/Wayland, VNC or X11 forwarding)
 
-Once Phase 1 source files are synced to the Linux machine, run from the project root:
+Once Phase 1 is approved, run from the project root (`/home/admins/afmic-apps/tmp/low-level`):
 
 ```bash
 flutter create --platforms=linux,windows,android --org com.dmy.lowlevel --project-name com_dmy_low_level .
@@ -28,10 +28,9 @@ flutter run -d linux
 
 > `flutter create .` scaffolds missing platform folders safely without overwriting existing files in `lib/` once Phase 1 is in place.
 
-## Windows workstation
+## Windows workstation (later)
 
-- Used currently for repository editing and documentation (project root: `c:\ELDemy\low-level`).
-- Flutter is **not** currently installed/accessible here (`flutter.bat` returned `Access is denied`).
+- Not the active development machine (previously used for editing/docs only; `flutter.bat` was not accessible there).
 - When ready to build and run natively on Windows, install Flutter stable + Visual Studio **Desktop development with C++** workload, then run:
 
 ```powershell

@@ -3,8 +3,8 @@
 ## 1. Phase-by-phase delivery
 
 1. Only **one phase** is active at a time (see [roadmap](../planning/ROADMAP.md)).
-2. Before coding a phase, resolve any open questions listed in [GAME_RULES.md](../product/GAME_RULES.md) or the relevant [feature brief](../features/README.md).
-3. Present a concise phase scope in chat and wait for explicit owner approval before creating code files.
+2. Before coding **any** phase, present a concise plan of what will be built and ask any clarifying questions needed (including open items from [GAME_RULES.md](../product/GAME_RULES.md) or the relevant [feature brief](../features/README.md)), then wait for owner confirmation.
+3. Implement only the approved phase scope once confirmed.
 4. Deliver **complete files with exact paths**, exact commands to run on Linux (and Windows when applicable), and clear manual test steps.
 5. **Stop after each phase** so the owner can run it on Linux, verify acceptance criteria and report back.
 
