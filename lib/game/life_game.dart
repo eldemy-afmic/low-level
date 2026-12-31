@@ -232,9 +232,12 @@ class LifeGame extends FlameGame with ScrollDetector {
 
   Future<void> _preloadSprites() async {
     try {
-      await LayeredCharacterAssets.ensureLoaded();
+      await Future.wait([
+        LayeredCharacterAssets.ensureLoaded(),
+        RoomAssets.ensureLoaded(),
+      ]);
     } catch (_) {
-      // Headless tests gracefully fall back to placeholder rects.
+      // Headless tests gracefully fall back to vector/placeholder drawing.
     }
   }
 

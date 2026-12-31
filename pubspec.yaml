@@ -64,6 +64,7 @@ flutter:
     - assets/images/characters/base_male/
     - assets/images/characters/saif_layers/
     - assets/images/characters/bakriya_layers/
+    - assets/images/rooms/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
