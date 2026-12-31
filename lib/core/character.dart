@@ -1,6 +1,7 @@
 /// Pure Dart character definitions and runtime state with strict clamping.
 library;
 
+import 'appearance.dart';
 import 'world.dart';
 
 /// Grammatical gender used for natural Egyptian Arabic dialogue & reactions.
@@ -22,6 +23,7 @@ class CharacterDefinition {
     required this.saveSpotHotspotId,
     required this.bodyColorHex,
     this.gender = CharacterGender.male,
+    this.appearance,
   });
 
   final CharacterId id;
@@ -34,6 +36,7 @@ class CharacterDefinition {
   final HotspotId saveSpotHotspotId;
   final int bodyColorHex;
   final CharacterGender gender;
+  final CharacterAppearance? appearance;
 
   bool get isFemale => gender == CharacterGender.female;
 }

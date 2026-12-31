@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/action.dart';
 import '../core/character.dart';
+import '../core/appearance.dart';
 import '../core/clock.dart';
 import '../core/game_state.dart';
 import '../core/npc_brain.dart';
@@ -21,6 +22,7 @@ import '../data/routines.dart';
 import '../save/save_service.dart';
 import 'camera/house_camera_controller.dart';
 import 'components/hotspot_component.dart';
+import 'components/layered_character_renderer.dart';
 import 'components/player_component.dart';
 import 'components/room_component.dart';
 import 'components/speech_bubble_component.dart';
@@ -228,8 +230,19 @@ class LifeGame extends FlameGame with ScrollDetector {
   @override
   Color backgroundColor() => const Color(0xFF1F242B);
 
+  Future<void> _preloadSprites() async {
+    try {
+      await LayeredCharacterAssets.ensureLoaded();
+    } catch (_) {
+      // Headless tests gracefully fall back to placeholder rects.
+    }
+  }
+
   @override
   Future<void> onLoad() async {
+    // Load layered sprites non-blockingly so overlays mount immediately.
+    unawaited(_preloadSprites());
+
     final cameraController = HouseCameraController(
       camera: camera,
       worldWidth: scene.worldWidth,
@@ -298,6 +311,7 @@ class LifeGame extends FlameGame with ScrollDetector {
         initialPosition: initialPoint,
         label: def.name,
         bodyColor: Color(def.bodyColorHex),
+        appearance: def.appearance,
         isNpc: isNpc,
         onArrived: isNpc ? null : _handlePlayerArrival,
         onCharacterTap: isNpc ? _handleNpcTap : null,
@@ -543,6 +557,11 @@ class LifeGame extends FlameGame with ScrollDetector {
           !victimState.isSleeping &&
           !victimState.isFainted) {
         _speechBubbles[victimId]?.show(result.targetBubbleText!);
+        _characterComponents[victimId]?.playReaction(
+          mouth: MouthStyle.angry,
+          eyes: EyeStyle.narrow,
+          shake: true,
+        );
       } else {
         for (final other in allStates.values) {
           if (other.id == playerDefinition.id || other.id == victimId) continue;
@@ -550,10 +569,22 @@ class LifeGame extends FlameGame with ScrollDetector {
               !other.isSleeping &&
               !other.isFainted) {
             _speechBubbles[other.id]?.show(result.targetBubbleText!);
+            _characterComponents[other.id]?.playReaction(
+              mouth: MouthStyle.angry,
+              eyes: EyeStyle.narrow,
+              shake: true,
+            );
             break;
           }
         }
       }
+    }
+    if (result.isAlarm) {
+      _characterComponents[playerDefinition.id]?.playReaction(
+        mouth: MouthStyle.surprised,
+        eyes: EyeStyle.wide,
+        shake: true,
+      );
     }
 
     return result;

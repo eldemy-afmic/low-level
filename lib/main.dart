@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flame/game.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -6,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/character.dart';
 import 'core/game_state.dart';
 import 'core/world.dart';
+import 'game/components/layered_character_renderer.dart';
 import 'game/life_game.dart';
 import 'save/save_service.dart';
 import 'ui/character_select.dart';
@@ -49,6 +52,15 @@ class _LowLevelAppState extends State<LowLevelApp> {
     super.initState();
     _saveService = widget.saveService ?? SaveService(SharedPreferencesStore());
     _refreshSummaries();
+    unawaited(_preloadCharacterAssets());
+  }
+
+  Future<void> _preloadCharacterAssets() async {
+    try {
+      await LayeredCharacterAssets.ensureLoaded();
+    } catch (_) {
+      // Headless tests gracefully fall back to labeled placeholder rectangles.
+    }
   }
 
   Future<void> _refreshSummaries() async {

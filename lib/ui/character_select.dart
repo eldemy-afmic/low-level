@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/character.dart';
 import '../core/world.dart';
 import '../data/characters.dart';
+import '../game/components/layered_character_renderer.dart';
 import '../save/save_service.dart';
 
 /// Landscape 3-card Egyptian Arabic RTL character select screen with save slots.
@@ -160,25 +161,11 @@ class _CharacterCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: accent,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFF12161C), width: 3),
-            ),
-            alignment: Alignment.center,
-            padding: const EdgeInsets.all(6),
-            child: Text(
-              definition.name,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
+          CharacterPortraitWidget(
+            appearance: definition.appearance,
+            fallbackLabel: definition.name,
+            fallbackColor: accent,
+            size: 76,
           ),
           const SizedBox(height: 10),
           Text(
