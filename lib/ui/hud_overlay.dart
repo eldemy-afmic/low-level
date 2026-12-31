@@ -123,30 +123,29 @@ class HudOverlay extends StatelessWidget {
                               ),
                             ),
                           ),
-                          if (game.onReturnToCharacterSelect != null)
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 36),
-                              child: TextButton(
-                                onPressed: game.onReturnToCharacterSelect,
-                                style: TextButton.styleFrom(
-                                  foregroundColor: const Color(0xFFD0D7DE),
-                                  backgroundColor: const Color(0xFF2C3440),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 36),
+                            child: TextButton(
+                              onPressed: game.pauseGame,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFFD0D7DE),
+                                backgroundColor: const Color(0xFF2C3440),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
                                 ),
-                                child: const Text(
-                                  'الشخصيات',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                              ),
+                              child: const Text(
+                                'إيقاف',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),

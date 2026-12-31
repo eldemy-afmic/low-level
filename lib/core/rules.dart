@@ -4,6 +4,8 @@ library;
 import 'action.dart';
 import 'character.dart';
 import 'clock.dart';
+import 'rng.dart';
+import 'scheduler.dart';
 import 'social.dart';
 import 'world.dart';
 
@@ -44,6 +46,11 @@ class GameRules {
   static const int groceryLateMoodPenalty = 5;
   static const int stealCatchRelationshipPenalty = -30;
   static const int stealCatchReputationPenalty = -20;
+  static const int stealAmount = 50;
+  static const int stealDurationMinutes = 5;
+  static const int stealTraceDelayMinutes = 2 * GameClock.minutesPerDay; // 2880 min
+  static const int stealTraceMoneyPenalty = 100;
+  static const int repZeroExtraTracePercent = 20;
 
   /// Applies uniform hourly drain across [minutes] using exact integer carry
   /// (zero floating-point drift over long sessions or time skips).
@@ -441,6 +448,188 @@ class GameRules {
       message: victimInformed
           ? 'اتمسكت! سمعة -20 · العلاقة مع الشاهد -30 ومع الضحية -30'
           : 'الشاهد شافك! سمعة -20 · العلاقة مع الشاهد -30',
+    );
+  }
+
+  /// Calculates delayed trace percentage `(10 - stealth) * 10%`,
+  /// plus `+20%` when [reputation] is `0` (capped at `100%`).
+  static int calculateStealTraceChancePercent({
+    required int stealthTrait,
+    required int reputation,
+  }) {
+    final base = ((10 - stealthTrait) * 10).clamp(0, 100);
+    final bonus = reputation == 0 ? repZeroExtraTracePercent : 0;
+    return (base + bonus).clamp(0, 100).toInt();
+  }
+
+  /// Executes stealing `50` from [victim] inside [victim]'s bedroom.
+  ///
+  /// - If the **victim** is in the room and awake: immediate interrupt (`0 min`),
+  ///   money returned, `reputation -20`, victim relationship `-30`.
+  /// - If a **third-party witness** is in the room and awake: immediate interrupt
+  ///   (`0 min`), money returned, `reputation -20`, `-30` with witness and `-30`
+  ///   with victim.
+  /// - Otherwise (unwitnessed): thief takes `50`, waits `5 min`, and schedules
+  ///   a `stealTrace` event exactly 2 game days (`2880 min`) later.
+  static ActionResult executeSteal({
+    required CharacterState thief,
+    required CharacterDefinition thiefDefinition,
+    required CharacterState victim,
+    required CharacterDefinition victimDefinition,
+    required Iterable<CharacterState> allCharacters,
+    required Map<CharacterId, CharacterDefinition> definitions,
+    required RelationshipBook relationships,
+    required EventScheduler scheduler,
+    required GameClock clock,
+    required RoomDefinition currentRoom,
+  }) {
+    if (thief.id == victim.id) {
+      return const ActionResult(
+        success: false,
+        message: 'مينفعش تسرق نفسك!',
+      );
+    }
+    if (currentRoom.ownerCharacterId != victim.id) {
+      return const ActionResult(
+        success: false,
+        message: 'السرقة بتحصل من أوضة صاحب الحاجة بس',
+      );
+    }
+    if (victim.money < stealAmount) {
+      final pronoun = victimDefinition.isFemale ? 'معاهاش' : 'معاهوش';
+      return ActionResult(
+        success: false,
+        bubbleText: 'مفيش فلوس!',
+        message: '${victimDefinition.name} $pronoun $stealAmount ج عشان تسرقهم',
+      );
+    }
+
+    // Immediate catch by victim (awake in room).
+    final victimAwakeHere =
+        victim.roomId == currentRoom.id && !victim.isSleeping && !victim.isFainted;
+    if (victimAwakeHere) {
+      thief.reputation += stealCatchReputationPenalty;
+      thief.clampAll();
+      relationships.addMutual(
+        thief.id,
+        victim.id,
+        stealCatchRelationshipPenalty,
+      );
+      final caughtWord = victimDefinition.isFemale ? 'مسكتك' : 'مسكك';
+      return ActionResult(
+        success: false,
+        isAlarm: true,
+        bubbleText: 'يا لهوي!',
+        targetBubbleText: 'بتعمل إيه هنا؟! حرامي!',
+        message:
+            'انكشفت فورًا! ${victimDefinition.name} $caughtWord والفلوس رجعت (سمعة -20 · علاقة -30)',
+      );
+    }
+
+    // Immediate catch by any awake third-party witness in the room.
+    for (final other in allCharacters) {
+      if (other.id == thief.id || other.id == victim.id) continue;
+      final awakeHere =
+          other.roomId == currentRoom.id && !other.isSleeping && !other.isFainted;
+      if (awakeHere) {
+        final witnessDef = definitions[other.id];
+        final witnessName = witnessDef?.name ?? other.id.name;
+        final caughtWord = witnessDef?.isFemale == true ? 'شافتك' : 'شافك';
+        final catchResult = applyThirdPartyWitnessCatch(
+          thief: thief,
+          witnessId: other.id,
+          victimId: victim.id,
+          relationships: relationships,
+        );
+        return ActionResult(
+          success: false,
+          isAlarm: true,
+          bubbleText: 'اتقفشت!',
+          targetBubbleText: 'أنا شايفك! هقول!',
+          message:
+              '${catchResult.message} ($witnessName $caughtWord والفلوس رجعت)',
+        );
+      }
+    }
+
+    // Unwitnessed theft: transfer 50 and schedule delayed 2-day trace check.
+    victim.money -= stealAmount;
+    thief.money += stealAmount;
+    victim.clampAll();
+    thief.clampAll();
+
+    final triggerAt = clock.totalMinutes + stealTraceDelayMinutes;
+    scheduler.schedule(
+      ScheduledEvent(
+        id: 'steal_trace_${thief.id.name}_${victim.id.name}_${clock.totalMinutes}',
+        triggerAtMinute: triggerAt,
+        type: ScheduledEventType.stealTrace,
+        actorId: thief.id,
+        targetId: victim.id,
+        payload: {'amount': stealAmount},
+      ),
+    );
+
+    clock.advanceMinutes(stealDurationMinutes);
+    final fainted = applyUniformDrain(thief, stealDurationMinutes);
+    if (fainted) {
+      return applyFaint(state: thief, clock: clock, currentRoom: currentRoom);
+    }
+
+    final fromWord = victimDefinition.isFemale ? 'منها' : 'منه';
+    return ActionResult(
+      success: true,
+      elapsedMinutes: stealDurationMinutes,
+      bubbleText: 'هشش! +$stealAmount ج',
+      message:
+          'سرقت $stealAmount ج من ${victimDefinition.name}! (خد بالك ممكن تتكشف $fromWord بعد يومين)',
+    );
+  }
+
+  /// Resolves a delayed `stealTrace` scheduled event using an injectable [RngSource].
+  ///
+  /// If traced: thief loses `100` money (clamped `>= 0`), `20` reputation, and
+  /// `-30` relationship with the victim.
+  static ActionResult resolveStealTrace({
+    required CharacterState thief,
+    required CharacterDefinition thiefDefinition,
+    required CharacterDefinition victimDefinition,
+    required RelationshipBook relationships,
+    required RngSource rng,
+  }) {
+    final chancePercent = calculateStealTraceChancePercent(
+      stealthTrait: thiefDefinition.stealth,
+      reputation: thief.reputation,
+    );
+    final roll = rng.nextDouble() * 100.0;
+    final traced = roll < chancePercent;
+
+    if (!traced) {
+      final knewWord = victimDefinition.isFemale ? 'عرفت' : 'عرف';
+      return ActionResult(
+        success: true,
+        bubbleText: 'الحمد لله عدّت!',
+        message: 'عدّت على خير! ${victimDefinition.name} ما $knewWord حاجة عن السرقة',
+      );
+    }
+
+    thief.money -= stealTraceMoneyPenalty;
+    thief.reputation += stealCatchReputationPenalty;
+    thief.clampAll();
+    relationships.addMutual(
+      thief.id,
+      victimDefinition.id,
+      stealCatchRelationshipPenalty,
+    );
+
+    final knewWord = victimDefinition.isFemale ? 'عرفت' : 'عرف';
+    final fromWord = victimDefinition.isFemale ? 'منها' : 'منه';
+    return ActionResult(
+      success: true,
+      isAlarm: true,
+      bubbleText: 'انكشفت!',
+      message:
+          'انكشفت بعد يومين! ${victimDefinition.name} $knewWord إنك سرقت $fromWord — خسرت $stealTraceMoneyPenalty ج · سمعة -20 · علاقة -30',
     );
   }
 }

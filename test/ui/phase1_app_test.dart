@@ -2,12 +2,15 @@ import 'package:com_dmy_low_level/core/world.dart';
 import 'package:com_dmy_low_level/data/rooms.dart';
 import 'package:com_dmy_low_level/game/life_game.dart';
 import 'package:com_dmy_low_level/main.dart';
+import 'package:com_dmy_low_level/save/save_service.dart';
+import 'package:com_dmy_low_level/ui/character_select.dart';
 import 'package:com_dmy_low_level/ui/hotspot_cloud_overlay.dart';
+import 'package:com_dmy_low_level/ui/pause_menu.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('Phase 4 opens Character Select with 3 Arabic cards and starts game', (
+  testWidgets('Phase 6 opens Character Select with 3 Arabic cards and launches HUD with Pause button', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -15,7 +18,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const LowLevelApp());
+    final saveService = SaveService(InMemoryKeyValueStore());
+    await tester.pumpWidget(LowLevelApp(saveService: saveService));
     await tester.pump();
 
     expect(find.text('اختار شخصيتك'), findsOneWidget);
@@ -24,7 +28,6 @@ void main() {
     expect(find.text('سيف'), findsWidgets);
     expect(find.text('ابدأ اللعب'), findsNWidgets(3));
 
-    // Pick Abu Ali (first button) and confirm HUD launches cleanly.
     await tester.tap(find.text('ابدأ اللعب').first);
     await tester.pump();
     await tester.pump();
@@ -35,7 +38,62 @@ void main() {
     expect(find.text('الشبع'), findsOneWidget);
     expect(find.text('المزاج'), findsOneWidget);
     expect(find.text('السمعة'), findsOneWidget);
-    expect(find.text('الشخصيات'), findsOneWidget);
+    expect(find.text('إيقاف'), findsOneWidget);
+  });
+
+  testWidgets('CharacterSelectScreen displays saved slot summary and Continue button', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CharacterSelectScreen(
+          slotSummaries: const {
+            CharacterId.omar: SaveSlotSummary(
+              characterId: CharacterId.omar,
+              hasSave: true,
+              summaryLabel: 'اليوم 3 · 04:15 م · 215 ج',
+            ),
+          },
+          onNewGame: (_) {},
+          onContinueGame: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text('اليوم 3 · 04:15 م · 215 ج'), findsOneWidget);
+    expect(find.text('كمّل اللعب'), findsOneWidget);
+    expect(find.text('لعبة جديدة'), findsOneWidget);
+  });
+
+  testWidgets('PauseMenuOverlay toggles visibility and shows Arabic actions', (
+    tester,
+  ) async {
+    final game = LifeGame();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: PauseMenuOverlay(game: game)),
+      ),
+    );
+
+    expect(find.text('اللعبة متوقفة'), findsNothing);
+
+    game.pauseGame();
+    await tester.pump();
+
+    expect(find.text('اللعبة متوقفة'), findsOneWidget);
+    expect(find.text('كمّل'), findsOneWidget);
+    expect(find.text('احفظ'), findsOneWidget);
+    expect(find.text('ارجع للشخصيات'), findsOneWidget);
+
+    await tester.tap(find.text('كمّل'));
+    await tester.pump();
+    expect(find.text('اللعبة متوقفة'), findsNothing);
   });
 
   testWidgets('HotspotCloudOverlay supports scalloped prop cloud, flip-below and distinct NPC cloud', (
@@ -48,12 +106,10 @@ void main() {
       ),
     );
 
-    // Hidden while walking.
     expect(find.text('المكتب'), findsNothing);
 
     final desk = houseScene.hotspotById(HotspotId.omarDesk);
 
-    // Prop cloud sits ABOVE hotspot, centered on X=364.
     game.cloudPopupNotifier.value = CloudPopupState(
       popupKey: 'hotspot_omarDesk',
       style: CloudStyle.prop,
@@ -76,7 +132,6 @@ void main() {
     expect(aboveRect.bottom, lessThan(280));
     expect(aboveRect.center.dx, closeTo(364, 1.5));
 
-    // Distinct NPC social cloud flips cleanly BELOW when near top edge.
     game.cloudPopupNotifier.value = const CloudPopupState(
       popupKey: 'npc_sara',
       style: CloudStyle.npc,

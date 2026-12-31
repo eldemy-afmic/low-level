@@ -4,11 +4,15 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'core/character.dart';
+import 'core/game_state.dart';
+import 'core/world.dart';
 import 'game/life_game.dart';
+import 'save/save_service.dart';
 import 'ui/character_select.dart';
 import 'ui/feedback_banner.dart';
 import 'ui/hotspot_cloud_overlay.dart';
 import 'ui/hud_overlay.dart';
+import 'ui/pause_menu.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,19 +31,55 @@ Future<void> main() async {
 }
 
 class LowLevelApp extends StatefulWidget {
-  const LowLevelApp({super.key});
+  const LowLevelApp({super.key, this.saveService});
+
+  final SaveService? saveService;
 
   @override
   State<LowLevelApp> createState() => _LowLevelAppState();
 }
 
 class _LowLevelAppState extends State<LowLevelApp> {
+  late final SaveService _saveService;
   LifeGame? _activeGame;
+  Map<CharacterId, SaveSlotSummary> _slotSummaries = const {};
 
-  void _startWithCharacter(CharacterDefinition definition) {
+  @override
+  void initState() {
+    super.initState();
+    _saveService = widget.saveService ?? SaveService(SharedPreferencesStore());
+    _refreshSummaries();
+  }
+
+  Future<void> _refreshSummaries() async {
+    final loaded = await _saveService.loadAllSummaries();
+    if (!mounted) return;
+    setState(() {
+      _slotSummaries = loaded;
+    });
+  }
+
+  Future<void> _startNewGame(CharacterDefinition definition) async {
+    await _saveService.deleteSlot(definition.id);
+    if (!mounted) return;
     setState(() {
       _activeGame = LifeGame(
         playerDefinition: definition,
+        saveService: _saveService,
+        onReturnToCharacterSelect: _returnToMenu,
+      );
+    });
+  }
+
+  Future<void> _continueGame(CharacterDefinition definition) async {
+    final result = await _saveService.load(definition.id);
+    if (!mounted) return;
+    final GameSnapshot? snapshot = result.snapshot;
+    setState(() {
+      _activeGame = LifeGame(
+        playerDefinition: definition,
+        saveService: _saveService,
+        initialSnapshot: snapshot,
         onReturnToCharacterSelect: _returnToMenu,
       );
     });
@@ -49,6 +89,7 @@ class _LowLevelAppState extends State<LowLevelApp> {
     setState(() {
       _activeGame = null;
     });
+    _refreshSummaries();
   }
 
   @override
@@ -61,15 +102,20 @@ class _LowLevelAppState extends State<LowLevelApp> {
       home: Directionality(
         textDirection: TextDirection.rtl,
         child: game == null
-            ? CharacterSelectScreen(onSelectCharacter: _startWithCharacter)
+            ? CharacterSelectScreen(
+                slotSummaries: _slotSummaries,
+                onNewGame: _startNewGame,
+                onContinueGame: _continueGame,
+              )
             : Scaffold(
                 body: GameWidget<LifeGame>(
-                  key: ValueKey(game.playerDefinition.id),
+                  key: ObjectKey(game),
                   game: game,
                   initialActiveOverlays: const [
                     LifeGame.hudOverlayId,
                     LifeGame.cloudOverlayId,
                     LifeGame.feedbackOverlayId,
+                    LifeGame.pauseOverlayId,
                   ],
                   overlayBuilderMap: {
                     LifeGame.hudOverlayId: (_, g) => HudOverlay(game: g),
@@ -77,6 +123,8 @@ class _LowLevelAppState extends State<LowLevelApp> {
                         HotspotCloudOverlay(game: g),
                     LifeGame.feedbackOverlayId: (_, g) =>
                         FeedbackBannerOverlay(game: g),
+                    LifeGame.pauseOverlayId: (_, g) =>
+                        PauseMenuOverlay(game: g),
                   },
                 ),
               ),

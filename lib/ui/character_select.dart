@@ -3,17 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import '../core/character.dart';
 import '../core/world.dart';
 import '../data/characters.dart';
+import '../save/save_service.dart';
 
-/// Landscape 3-card Egyptian Arabic RTL character select screen.
+/// Landscape 3-card Egyptian Arabic RTL character select screen with save slots.
 class CharacterSelectScreen extends StatelessWidget {
   const CharacterSelectScreen({
     super.key,
-    required this.onSelectCharacter,
+    required this.onNewGame,
+    required this.onContinueGame,
+    this.slotSummaries = const {},
     this.characters = allCharacters,
   });
 
   final List<CharacterDefinition> characters;
-  final void Function(CharacterDefinition character) onSelectCharacter;
+  final Map<CharacterId, SaveSlotSummary> slotSummaries;
+  final void Function(CharacterDefinition character) onNewGame;
+  final void Function(CharacterDefinition character) onContinueGame;
 
   @override
   Widget build(BuildContext context) {
@@ -55,7 +60,9 @@ class CharacterSelectScreen extends StatelessWidget {
                       for (final def in characters)
                         _CharacterCard(
                           definition: def,
-                          onPlay: () => onSelectCharacter(def),
+                          summary: slotSummaries[def.id],
+                          onNewGame: () => _handleNewGameTap(context, def),
+                          onContinue: () => onContinueGame(def),
                         ),
                     ],
                   ),
@@ -67,23 +74,76 @@ class CharacterSelectScreen extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _handleNewGameTap(
+    BuildContext context,
+    CharacterDefinition def,
+  ) async {
+    final summary = slotSummaries[def.id];
+    if (summary == null || !summary.hasSave) {
+      onNewGame(def);
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          backgroundColor: const Color(0xFF232A34),
+          title: Text(
+            'تبدأ لعبة جديدة بـ ${def.name}؟',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+          ),
+          content: const Text(
+            'في حفظ قديم للشخصية دي، لو كملت هيتمسح ويتبدل بلعبة جديدة.',
+            style: TextStyle(color: Color(0xFFD0D7DE)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD32F2F),
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('ابدأ من الأول'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed == true) {
+      onNewGame(def);
+    }
+  }
 }
 
 class _CharacterCard extends StatelessWidget {
   const _CharacterCard({
     required this.definition,
-    required this.onPlay,
+    required this.summary,
+    required this.onNewGame,
+    required this.onContinue,
   });
 
   final CharacterDefinition definition;
-  final VoidCallback onPlay;
+  final SaveSlotSummary? summary;
+  final VoidCallback onNewGame;
+  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     final accent = Color(definition.bodyColorHex);
+    final hasSave = summary?.hasSave == true;
+    final isCorrupted = summary?.isCorrupted == true;
 
     return Container(
-      width: 240,
+      width: 246,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF232A34),
@@ -100,7 +160,6 @@ class _CharacterCard extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Placeholder cartoon silhouette until Phase 7 Rive rigs.
           Container(
             width: 72,
             height: 72,
@@ -147,7 +206,7 @@ class _CharacterCard extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _TraitBar(
             label: 'الشغل',
             value: definition.work,
@@ -170,40 +229,101 @@ class _CharacterCard extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFF1A1F26),
+              color: isCorrupted
+                  ? const Color(0x33EF5350)
+                  : const Color(0xFF1A1F26),
               borderRadius: BorderRadius.circular(10),
+              border: isCorrupted
+                  ? Border.all(color: const Color(0x99EF5350))
+                  : null,
             ),
-            child: Text(
-              'مكان الحفظ: ${_saveSpotName(definition.id)}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFF9AA4B2),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              children: [
+                Text(
+                  hasSave
+                      ? summary!.summaryLabel!
+                      : (isCorrupted ? 'ملف الحفظ تالف' : 'لسه مفيش حفظ'),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: hasSave
+                        ? const Color(0xFFFFD54F)
+                        : (isCorrupted
+                              ? const Color(0xFFFF8A80)
+                              : const Color(0xFF9AA4B2)),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'مكان الحفظ: ${_saveSpotName(definition.id)}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Color(0xFF8C97A6),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 46),
-              child: ElevatedButton(
-                onPressed: onPlay,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+          if (hasSave) ...[
+            SizedBox(
+              width: double.infinity,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
+                child: ElevatedButton(
+                  onPressed: onContinue,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
-                ),
-                child: const Text(
-                  'ابدأ اللعب',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                  child: const Text(
+                    'كمّل اللعب',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                  ),
                 ),
               ),
             ),
-          ),
+            const SizedBox(height: 6),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: onNewGame,
+                style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFB8C2CC),
+                ),
+                child: const Text(
+                  'لعبة جديدة',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          ] else
+            SizedBox(
+              width: double.infinity,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 46),
+                child: ElevatedButton(
+                  onPressed: onNewGame,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: accent,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  child: const Text(
+                    'ابدأ اللعب',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -279,4 +399,3 @@ class _TraitBar extends StatelessWidget {
     );
   }
 }
-

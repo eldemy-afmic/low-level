@@ -10,7 +10,8 @@
   - Interrupts immediately with an angry reaction bubble.
   - Money is returned (victim loses nothing).
   - Relationship **-30**, reputation **-20**.
-- **Unwitnessed theft:** Thief takes `50` from victim. Schedules a `stealTrace` event **2 game days later** (`+2880` minutes) with probability `(10 - stealth) × 10%` (plus reputation-0 penalty when applicable).
+- **Unwitnessed theft:** Thief takes `50` from victim. Schedules a `stealTrace` event **2 game days later** (`+2880` minutes) with probability `(10 - stealth) × 10%` (plus **`+20%`** when `reputation == 0`, capped at `100%`).
+- On the player's **own** save prop only **`احفظ`** appears; on **another character's** prop only **`اسرق`** appears.
 - **Delayed trace (if rolled true 2 days later):**
   - Thief loses **100 money** (clamped to `>= 0`).
   - Thief loses **20 reputation**.

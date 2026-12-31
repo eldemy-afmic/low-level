@@ -100,6 +100,73 @@ class SharedMealState {
     groceriesReady = false;
     lastMealCancelled = true;
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'currentDay': currentDay,
+      'assignedRunnerId': assignedRunnerId.name,
+      'activeMealId': activeMealId?.name,
+      'pendingGroceryMealId': pendingGroceryMealId?.name,
+      'groceryDeadlineMinute': groceryDeadlineMinute,
+      'groceryAlarmFired': groceryAlarmFired,
+      'groceriesReady': groceriesReady,
+      'lastMealCancelled': lastMealCancelled,
+      'platedFor': platedFor.map((id) => id.name).toList(),
+      'eatenBy': eatenBy.map((id) => id.name).toList(),
+    };
+  }
+
+  static SharedMealState fromJson(Map<String, dynamic> json) {
+    CharacterId parseChar(Object? raw, CharacterId fallback) {
+      return CharacterId.values.firstWhere(
+        (c) => c.name == raw,
+        orElse: () => fallback,
+      );
+    }
+
+    MealSlotId? parseMeal(Object? raw) {
+      if (raw is! String) return null;
+      for (final slot in MealSlotId.values) {
+        if (slot.name == raw) return slot;
+      }
+      return null;
+    }
+
+    final plated = <CharacterId>{};
+    if (json['platedFor'] is List) {
+      for (final item in json['platedFor'] as List) {
+        if (item is String) {
+          for (final c in CharacterId.values) {
+            if (c.name == item) plated.add(c);
+          }
+        }
+      }
+    }
+
+    final eaten = <CharacterId>{};
+    if (json['eatenBy'] is List) {
+      for (final item in json['eatenBy'] as List) {
+        if (item is String) {
+          for (final c in CharacterId.values) {
+            if (c.name == item) eaten.add(c);
+          }
+        }
+      }
+    }
+
+    return SharedMealState(
+      currentDay: (json['currentDay'] as num?)?.toInt() ?? 1,
+      assignedRunnerId: parseChar(json['assignedRunnerId'], CharacterId.omar),
+      activeMealId: parseMeal(json['activeMealId']),
+      pendingGroceryMealId: parseMeal(json['pendingGroceryMealId']),
+      groceryDeadlineMinute: (json['groceryDeadlineMinute'] as num?)?.toInt(),
+      groceryAlarmFired: json['groceryAlarmFired'] == true,
+      groceriesReady: json['groceriesReady'] == true,
+      lastMealCancelled: json['lastMealCancelled'] == true,
+      platedFor: plated,
+      eatenBy: eaten,
+    );
+  }
 }
 
 /// Static metadata driving validation, labels and timing of each action.

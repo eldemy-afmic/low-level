@@ -48,5 +48,39 @@ class RelationshipBook {
   void markChatted(CharacterId a, CharacterId b, int nowMinute, int cooldownMinutes) {
     _chatReadyAtMinute[pairKey(a, b)] = nowMinute + cooldownMinutes;
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'scores': _scores,
+      'chatReadyAtMinute': _chatReadyAtMinute,
+    };
+  }
+
+  void loadFromJson(Map<String, dynamic> json) {
+    _scores.clear();
+    _chatReadyAtMinute.clear();
+
+    final rawScores = json['scores'];
+    if (rawScores is Map) {
+      for (final entry in rawScores.entries) {
+        final value = entry.value;
+        if (entry.key is String && value is num) {
+          _scores[entry.key as String] = CharacterState.clampRelationship(
+            value.toInt(),
+          );
+        }
+      }
+    }
+
+    final rawCooldowns = json['chatReadyAtMinute'];
+    if (rawCooldowns is Map) {
+      for (final entry in rawCooldowns.entries) {
+        final value = entry.value;
+        if (entry.key is String && value is num) {
+          _chatReadyAtMinute[entry.key as String] = value.toInt();
+        }
+      }
+    }
+  }
 }
 

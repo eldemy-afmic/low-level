@@ -82,7 +82,7 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 | `satiety == 0` | Work pay drops by **-50%** *(stacks multiplicatively with mood `-20%`: `pay × satietyMult × moodMult`, rounded)* |
 | `satiety < 20` (and > 0) | Work pay drops by **-25%** |
 | `mood == 0` | **Half** relationship gain from Chat and **-20%** work pay |
-| `reputation == 0` | Shop charges **+25%** (`25` instead of `20`) and caught/trace risk increases *(exact bonus % open)* |
+| `reputation == 0` | Shop charges **+25%** (`25` instead of `20`) and caught/trace risk increases by **`+20%`** (capped at `100%`) |
 
 ### Interaction, language & saves
 - **Game language:** **Egyptian Arabic (العامية المصرية)** with **RTL** layout for all player-facing UI, room labels, hotspot names, action buttons, speech bubbles and feedback messages. *(Code identifiers and engineering docs remain in English.)*
@@ -95,6 +95,6 @@ These constraints apply across every phase and feature. Plain Dart code in `lib/
 
 | Before phase | Question | Proposed default |
 | --- | --- | --- |
-| Phase 5 | Exact reputation-0 extra caught/trace risk % | `+20%` trace chance (capped at 100%). |
+- **No pending open policy questions.** *(Add custom character characteristics for `أبو علي`, `بكرية` and `سيف` after Phase 6; revisit exterior scenes when ready.)*
 
 Update this file immediately whenever the owner confirms or adjusts any rule above.

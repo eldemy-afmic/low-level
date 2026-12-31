@@ -40,6 +40,59 @@ class NpcRuntimeState {
   int? outsideReturnMinute;
   int busyRemainingMinutes;
   int currentRoutineSlot;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'characterId': characterId.name,
+      'activity': activity.name,
+      'targetRoomId': targetRoomId?.name,
+      'targetHotspotId': targetHotspotId?.name,
+      'isOutside': isOutside,
+      'outsideReturnMinute': outsideReturnMinute,
+      'busyRemainingMinutes': busyRemainingMinutes,
+      'currentRoutineSlot': currentRoutineSlot,
+    };
+  }
+
+  static NpcRuntimeState fromJson(Map<String, dynamic> json) {
+    final charName = json['characterId'];
+    final charId = CharacterId.values.firstWhere(
+      (c) => c.name == charName,
+      orElse: () => CharacterId.omar,
+    );
+    final actName = json['activity'];
+    final act = NpcActivity.values.firstWhere(
+      (a) => a.name == actName,
+      orElse: () => NpcActivity.idle,
+    );
+
+    RoomId? parseRoom(Object? raw) {
+      if (raw is! String) return null;
+      for (final r in RoomId.values) {
+        if (r.name == raw) return r;
+      }
+      return null;
+    }
+
+    HotspotId? parseHotspot(Object? raw) {
+      if (raw is! String) return null;
+      for (final h in HotspotId.values) {
+        if (h.name == raw) return h;
+      }
+      return null;
+    }
+
+    return NpcRuntimeState(
+      characterId: charId,
+      activity: act,
+      targetRoomId: parseRoom(json['targetRoomId']),
+      targetHotspotId: parseHotspot(json['targetHotspotId']),
+      isOutside: json['isOutside'] == true,
+      outsideReturnMinute: (json['outsideReturnMinute'] as num?)?.toInt(),
+      busyRemainingMinutes: (json['busyRemainingMinutes'] as num?)?.toInt() ?? 0,
+      currentRoutineSlot: (json['currentRoutineSlot'] as num?)?.toInt() ?? -1,
+    );
+  }
 }
 
 /// A single hourly routine directive for an NPC.

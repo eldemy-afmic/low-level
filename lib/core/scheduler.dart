@@ -27,6 +27,54 @@ class ScheduledEvent {
   final CharacterId? actorId;
   final CharacterId? targetId;
   final Map<String, Object?> payload;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'triggerAtMinute': triggerAtMinute,
+      'type': type.name,
+      'actorId': actorId?.name,
+      'targetId': targetId?.name,
+      'payload': payload,
+    };
+  }
+
+  static ScheduledEvent? fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final triggerAt = json['triggerAtMinute'];
+    final typeName = json['type'];
+    if (id is! String || triggerAt is! num || typeName is! String) return null;
+
+    final type = ScheduledEventType.values.where((t) => t.name == typeName);
+    if (type.isEmpty) return null;
+
+    CharacterId? parseChar(Object? raw) {
+      if (raw is! String) return null;
+      for (final c in CharacterId.values) {
+        if (c.name == raw) return c;
+      }
+      return null;
+    }
+
+    final rawPayload = json['payload'];
+    final payload = <String, Object?>{};
+    if (rawPayload is Map) {
+      for (final entry in rawPayload.entries) {
+        if (entry.key is String) {
+          payload[entry.key as String] = entry.value;
+        }
+      }
+    }
+
+    return ScheduledEvent(
+      id: id,
+      triggerAtMinute: triggerAt.toInt(),
+      type: type.first,
+      actorId: parseChar(json['actorId']),
+      targetId: parseChar(json['targetId']),
+      payload: payload,
+    );
+  }
 }
 
 /// Ordered queue of pending [ScheduledEvent]s.
@@ -57,6 +105,23 @@ class EventScheduler {
 
   void clear() {
     _events.clear();
+  }
+
+  List<Map<String, dynamic>> toJsonList() {
+    return _events.map((e) => e.toJson()).toList();
+  }
+
+  void loadFromJsonList(List<dynamic> rawList) {
+    _events.clear();
+    for (final item in rawList) {
+      if (item is Map<String, dynamic>) {
+        final parsed = ScheduledEvent.fromJson(item);
+        if (parsed != null) schedule(parsed);
+      } else if (item is Map) {
+        final parsed = ScheduledEvent.fromJson(Map<String, dynamic>.from(item));
+        if (parsed != null) schedule(parsed);
+      }
+    }
   }
 }
 
